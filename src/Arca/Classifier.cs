@@ -47,6 +47,20 @@ namespace Arca
             Mk("certidao", new[] { @"certidao de (nascimento|casamento|obito)|6", @"registro civil das pessoas naturais|4" },
                      new[] { @"certidao|6", @"nascimento|3", @"casamento|3" }),
             Mk("titulo", new[] { @"titulo de eleitor|5", @"justica eleitoral|3", @"zona eleitoral|2" }, new[] { @"titulo de eleitor|6", @"e-?titulo|6" }),
+            Mk("reservista", new[] { @"certificado de reservista|6", @"certificado de dispensa de incorporacao|6", @"dispensa de incorporacao|5", @"certificado de alistamento militar|6", @"servico militar|3", @"ministerio da defesa|2", @"(^|\W)exercito brasileiro|2", @"junta de servico militar|4", @"(^|\W)ra(\W).{0,10}\d{6,}|1" },
+                     new[] { @"reservista|7", @"alistamento|6", @"dispensa militar|6", @"(^|[^a-z])cdi([^a-z]|$)|5" }),
+            Mk("sus", new[] { @"cartao nacional de saude|6", @"cartao (do )?sus|6", @"(^|\W)cns(\W|$)|3", @"sistema unico de saude|3" },
+                     new[] { @"cartao (do )?sus|7", @"(^|[^a-z])sus([^a-z]|$)|5", @"(^|[^a-z])cns([^a-z]|$)|5" }),
+            Mk("pis", new[] { @"(^|\W)pis/pasep|5", @"numero de identificacao social|5", @"(^|\W)nis(\W|$)|2", @"cartao cidadao|4", @"inscricao no pis|5" },
+                     new[] { @"(^|[^a-z])pis([^a-z]|$)|6", @"(^|[^a-z])nis([^a-z]|$)|6", @"pasep|6" }),
+            Mk("conselho", new[] { @"ordem dos advogados|5", @"conselho regional de (medicina|engenharia|enfermagem|contabilidade|odontologia|psicologia|farmacia|administracao|nutricao|fisioterapia|educacao fisica|arquitetura|corretores)|5", @"carteira de identidade profissional|6", @"cedula de identidade profissional|6" },
+                     new[] { @"(^|[^a-z])(oab|crea|coren|crc|cro|crp|crf|cra|crn|crefito|cref|cau|creci)([^a-z]|$)|6", @"carteira profissional|6" }),
+            Mk("estrangeiro", new[] { @"registro nacional migratorio|6", @"carteira de registro nacional migratorio|6", @"registro nacional de estrangeiro|6", @"(^|\W)crnm(\W|$)|5", @"(^|\W)rne(\W|$)|3" },
+                     new[] { @"(^|[^a-z])(rnm|rne|crnm)([^a-z]|$)|6" }),
+            Mk("estudante", new[] { @"carteira de (identificacao )?estudant|6", @"documento do estudante|6", @"carteira estudantil|6", @"(^|\W)une(\W|$).{0,40}ubes|4" },
+                     new[] { @"carteir(a|inha) de estudante|7", @"carteira estudantil|7" }),
+            Mk("docpessoal", new[] { @"documento de identificacao|3", @"carteira de identidade|2", @"documento oficial|2", @"identificacao civil|3", @"carteira funcional|5", @"carteira de identidade militar|5", @"identidade funcional|5" },
+                     new[] { @"(^|[^a-z])documentos? (pessoa(l|is)|de identificacao)|6", @"(^|[^a-z])(meus )?documentos? (do|da|de) [a-z]+|4", @"carteira funcional|6", @"carteirinha|5" }),
             Mk("diploma", new[] { @"(^|\W)diploma(\W|$)|5", @"historico escolar|5", @"certificado de conclusao|5" }, new[] { @"diploma|6", @"historico escolar|6" }),
             Mk("comprovante", new[] { @"comprovante de (residencia|endereco)|6", @"conta de (energia|luz|agua|gas)|4", @"energia eletrica|3", @"kwh|2",
                                       @"unidade consumidora|3", @"(fatura|conta) de agua|4", @"saneamento|2",
@@ -195,7 +209,7 @@ namespace Arca
             List<DateTime> ds;
             switch (kind)
             {
-                case "cnh": case "rg": case "passaporte":
+                case "cnh": case "rg": case "passaporte": case "estrangeiro": case "estudante":
                     ds = DatesAfter(t, @"validade|valido ate|date of expiry|expiracao");
                     if (ds.Count > 0) { r.Expiry = ds.Max(); r.ExpiryKind = "vence"; }
                     break;

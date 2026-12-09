@@ -475,13 +475,13 @@ namespace Arca
             sp.Children.Add(t);
             var d = new TextBlock
             {
-                Text = "Procure no PC por RG, CNH, comprovantes, boletos, notas fiscais, contratos e escrituras. Tudo é separado por pessoa e por tipo.",
+                Text = "Procure no PC por documentos pessoais, comprovantes, boletos, notas fiscais, contratos e escrituras. Tudo é separado por pessoa e por tipo.",
                 TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Foreground = Ui.B("#A8A8A8"), FontSize = 13, MaxWidth = 480, LineHeight = 19
             };
             sp.Children.Add(d);
 
             var kinds = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 22, 0, 0) };
-            foreach (var (k, n) in new[] { ("id", "RG e CNH"), ("casa", "Comprovantes"), ("boleto", "Boletos"), ("nota", "Notas fiscais"), ("contrato", "Contratos"), ("escritura", "Escrituras") })
+            foreach (var (k, n) in new[] { ("id", "Documentos"), ("casa", "Comprovantes"), ("boleto", "Boletos"), ("nota", "Notas fiscais"), ("contrato", "Contratos"), ("escritura", "Escrituras") })
             {
                 var col = new StackPanel { Width = 86 };
                 var colors = new Dictionary<string, string> { ["id"] = "#4CC2FF", ["casa"] = "#6CCB5F", ["boleto"] = "#FFB04C", ["nota"] = "#2DD4BF", ["contrato"] = "#C9A0FF", ["escritura"] = "#F2C94C" };
@@ -558,7 +558,7 @@ namespace Arca
 
         static readonly (string name, string glyph, string color, string[] kinds)[] Groups =
         {
-            ("Identidade", "id", "#4CC2FF", new[] { "rg", "cnh", "cpf", "passaporte", "certidao", "titulo", "diploma" }),
+            ("Documentos", "id", "#4CC2FF", new[] { "rg", "cnh", "cpf", "passaporte", "certidao", "titulo", "diploma", "reservista", "sus", "pis", "conselho", "estrangeiro", "estudante", "docpessoal" }),
             ("Casa", "casa", "#6CCB5F", new[] { "comprovante", "iptu", "condominio", "escritura" }),
             ("Boletos", "boleto", "#FFB04C", new[] { "boleto", "ipva" }),
             ("Notas", "nota", "#2DD4BF", new[] { "notafiscal", "garantia" }),

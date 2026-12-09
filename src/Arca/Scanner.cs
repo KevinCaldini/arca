@@ -47,7 +47,7 @@ namespace Arca
         };
 
         // Fotos de pastas de câmera/galeria só são lidas se o caminho ou o nome indicar documento
-        static readonly Regex DocHint = new(@"whatsapp|document|digitaliz|scan|(^|[^a-z])(rg|cnh|cpf)([^a-z]|$)|identidade|comprovante|boleto|nota|contrato|escritura|certid|exame|receita|carteira|cart[aã]o|seguro|ipva|iptu", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        static readonly Regex DocHint = new(@"whatsapp|document|digitaliz|scan|(^|[^a-z])(rg|cnh|cpf)([^a-z]|$)|identidade|comprovante|boleto|nota|contrato|escritura|certid|exame|receita|carteira|cart[aã]o|seguro|ipva|iptu|reservista|alistamento|sus|pis|nis|oab|crea|rnm|rne|estudante|certificado|titulo|passaporte|documento", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
         [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
         static extern int SHGetKnownFolderPath([MarshalAs(UnmanagedType.LPStruct)] Guid id, uint flags, IntPtr token, out string path);

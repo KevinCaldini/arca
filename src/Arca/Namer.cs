@@ -213,6 +213,17 @@ namespace Arca
                 case "cnh": return Has(all, "cnh digital|cnh-e") ? "CNH digital" : "CNH";
                 case "cpf": return Has(nt, "situacao cadastral|comprovante de inscricao") ? "CPF – comprovante de situação cadastral" : "CPF";
                 case "passaporte": { var y = DateAfter(nt, @"data de expedicao|date of issue|expedicao", 60); return Join("Passaporte", y?.Year.ToString()); }
+                case "reservista":
+                    return First(all, (@"dispensa de incorporacao|(^|\W)cdi(\W|$)", "Certificado de dispensa de incorporação"), (@"alistamento", "Certificado de alistamento militar")) ?? "Certificado de reservista";
+                case "sus": return "Cartão do SUS";
+                case "pis": return "PIS (NIS)";
+                case "conselho":
+                    return First(all, (@"ordem dos advogados|(^|\W)oab(\W|$)", "Carteira da OAB"), (@"medicina|(^|\W)crm(\W|$)", "Carteira do CRM"), (@"engenharia|(^|\W)crea(\W|$)", "Carteira do CREA"),
+                        (@"enfermagem|coren", "Carteira do COREN"), (@"contabilidade|(^|\W)crc(\W|$)", "Carteira do CRC"), (@"odontologia|(^|\W)cro(\W|$)", "Carteira do CRO"),
+                        (@"psicologia|(^|\W)crp(\W|$)", "Carteira do CRP"), (@"corretores|creci", "Carteira do CRECI")) ?? "Carteira profissional";
+                case "estrangeiro": return Has(all, "migratorio|crnm|rnm") ? "Carteira de Registro Nacional Migratório" : "RNE";
+                case "estudante": { var y = DateAfter(nt, @"validade|valido ate", 40)?.Year ?? YearAfter(nt, @"validade|valido ate|ano"); return Join("Carteira de estudante", y?.ToString()); }
+                case "docpessoal": return Has(all, "funcional") ? "Carteira funcional" : null;
                 case "titulo": return Has(all, "e-?titulo") ? "Título de eleitor (e-Título)" : "Título de eleitor";
 
                 case "certidao":
