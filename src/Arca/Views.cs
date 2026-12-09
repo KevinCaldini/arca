@@ -560,10 +560,10 @@ namespace Arca
         {
             ("Documentos", "id", "#4CC2FF", new[] { "rg", "cnh", "cpf", "passaporte", "certidao", "titulo", "diploma", "reservista", "sus", "pis", "conselho", "estrangeiro", "estudante", "docpessoal" }),
             ("Casa", "casa", "#6CCB5F", new[] { "comprovante", "iptu", "condominio", "escritura" }),
-            ("Boletos", "boleto", "#FFB04C", new[] { "boleto", "ipva" }),
+            ("Boletos", "boleto", "#FFB04C", new[] { "boleto", "ipva", "multa", "pagamento", "extrato" }),
             ("Notas", "nota", "#2DD4BF", new[] { "notafiscal", "garantia" }),
             ("Contratos", "contrato", "#C9A0FF", new[] { "contrato", "apolice", "crlv" }),
-            ("Outros", "saude", "#FF7A7A", new[] { "saude", "trabalho", "imposto", "outro" }),
+            ("Outros", "saude", "#FF7A7A", new[] { "saude", "trabalho", "imposto", "curso", "escolar", "outro" }),
         };
 
         async void StartScan(List<string> roots, List<string> files = null, string presetPerson = null, string presetCat = null)
@@ -948,33 +948,43 @@ namespace Arca
                     i++;
                     if (!Store.IsOpen || Store.Index != idx) { complete = false; break; }
                     if (label != null) label.Text = $"{i} de {docs.Count}";
-                    string title = null;
+                    string title = null, newKind = null;
                     try
                     {
                         var tmp = Store.ExtractToTemp(d);
                         var kind = d.Kind;
                         var fname = d.OriginalName ?? d.Name;
                         var pid = d.PersonId;
-                        title = await Task.Run(async () =>
+                        var manualKind = d.ManualKind;
+                        var pname = Store.PersonById(pid)?.Name;
+                        var res = await Task.Run(async () =>
                         {
                             var text = await TextReader.ReadAsync(tmp, true);
                             try { File.Delete(tmp); } catch { }
-                            if (string.IsNullOrWhiteSpace(text)) return null;
-                            if (kind == "outro") return Classifier.Classify(fname, text, "")?.Title;
-                            return Namer.Build(kind, text, fname, Store.PersonName(pid));
+                            if (string.IsNullOrWhiteSpace(text)) return ((string)null, (string)null);
+                            // relê o tipo também (um histórico salvo como certificado volta a ser histórico)
+                            var r = manualKind ? null : Classifier.Classify(fname, text, "");
+                            var k = r?.Kind ?? kind;
+                            return (Namer.Build(k, text, fname, pname), k);
                         });
+                        title = res.Item1;
+                        newKind = res.Item2;
                     }
                     catch (Exception ex) { Log.Write("nome automático: " + ex.GetType().Name); }
                     if (!Store.IsOpen || Store.Index != idx) { complete = false; break; }
                     if (!idx.Docs.Contains(d) || d.ManualName) continue;
                     d.OriginalName ??= d.Name;
-                    if (title == null) continue;
-                    var nn = Store.UniqueName(title, Path.GetExtension(d.Name).ToLowerInvariant(), d.PersonId, d.Category, d);
-                    if (!string.Equals(nn, d.Name, StringComparison.Ordinal)) { d.Name = nn; changed++; }
+                    bool kindChanged = false;
+                    if (newKind != null && newKind != d.Kind && !d.ManualKind && newKind != "outro") { d.Kind = newKind; kindChanged = true; }
+                    var nn = title == null ? d.Name : Store.UniqueName(title, Path.GetExtension(d.Name).ToLowerInvariant(), d.PersonId, d.Category, d);
+                    bool nameChanged = !string.Equals(nn, d.Name, StringComparison.Ordinal);
+                    if (nameChanged) d.Name = nn;
+                    if (kindChanged || nameChanged) changed++;
                 }
                 if (complete && Store.IsOpen && Store.Index == idx)
                 {
                     idx.Settings.AutoNamedOld = true;
+                    idx.Settings.AutoNamedV2 = true;
                     Store.Save();
                 }
             }

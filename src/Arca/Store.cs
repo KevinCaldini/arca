@@ -48,6 +48,8 @@ namespace Arca
         public string OriginalName { get; set; }
         /// <summary>A pessoa renomeou à mão: o nome automático não mexe mais.</summary>
         public bool ManualName { get; set; }
+        /// <summary>A pessoa escolheu o tipo à mão: a releitura não troca.</summary>
+        public bool ManualKind { get; set; }
     }
 
     public sealed class VaultSettings
@@ -59,6 +61,8 @@ namespace Arca
         public bool AutoName { get; set; } = true;
         /// <summary>Documentos antigos já passaram pela renomeação automática.</summary>
         public bool AutoNamedOld { get; set; }
+        /// <summary>Já passou pela regra nova de nomes (o que é, assunto e de onde vem).</summary>
+        public bool AutoNamedV2 { get; set; }
     }
 
     public sealed class VaultIndex

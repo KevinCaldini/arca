@@ -141,7 +141,7 @@ namespace Arca
         /// <summary>Nome de empresa depois de um rótulo ("Beneficiário: XPTO LTDA").</summary>
         static string CompanyAfter(string text, string label)
         {
-            var m = Regex.Match(text ?? "", @"(?im)(?:^|[\s:])(?:" + label + @")(?![A-Za-zÀ-ÿ])\s*[:\-–]?\s*(?:\r?\n\s*)?([A-Za-zÀ-ÿ0-9&'.,\- ]{3,80})");
+            var m = Regex.Match(text ?? "", @"(?im)(?:^|[\s:])(?:" + label + @")(?![A-Za-zÀ-ÿ])\s*[:\-–]?\s*(?:\r?\n\s*)?([A-Za-zÀ-ÿ0-9&'.,/\- ]{3,80})");
             if (!m.Success) return null;
             return CleanCompany(m.Groups[1].Value);
         }
@@ -186,7 +186,13 @@ namespace Arca
         /// <summary>Título sem extensão, ou null quando não dá para saber (mantém o nome do arquivo).</summary>
         public static string Build(string kind, string text, string fileName = null, string person = null)
         {
-            try { return Fix(BuildCore(kind, text ?? "", fileName ?? "", person)); }
+            try
+            {
+                var t = Fix(BuildCore(kind, text ?? "", fileName ?? "", person));
+                // tipo conhecido mas sem detalhe: se o nome do arquivo não diz nada ("Scanner_0012"), usa o tipo
+                if (t == null && kind != null && kind != "outro" && FileSubject(fileName, text, person, null) == null) t = Catalog.Kind(kind).Label;
+                return t;
+            }
             catch { return null; }
         }
 
@@ -201,7 +207,7 @@ namespace Arca
 
         static string BuildCore(string kind, string text, string fileName, string person)
         {
-            var nt = Classifier.Norm(text);
+            var nt = Classifier.OcrFix(Classifier.Norm(text));
             if (nt.Length > 15000) nt = nt.Substring(0, 15000);
             var nf = Classifier.Norm(System.IO.Path.GetFileNameWithoutExtension(fileName)).Replace('_', ' ');
             var all = nt + " \n " + nf;
@@ -251,13 +257,29 @@ namespace Arca
 
                 case "diploma":
                 {
-                    var t = First(all, (@"historico escolar", "Histórico escolar"), (@"certificado de conclusao", "Certificado de conclusão")) ?? "Diploma";
-                    var curso = Regex.Match(text, @"(?i)(?:curso superior de|curso de|bacharel(?:ado)? em|licenciatura em|tecn[óo]logo em|gradua[çc][ãa]o em|p[óo]s-gradua[çc][ãa]o em|mba em)\s+([A-Za-zÀ-ÿ ]{3,50}?)(?:[,.\n]| na | pela | conferido| no | da | do )");
-                    string c = curso.Success ? ToTitle(curso.Groups[1].Value.Trim().ToLower(PtBr)) : FileSubject(fileName, text, person, null);
-                    if (c != null && Classifier.Norm(c) == Classifier.Norm(t)) c = null;
                     var school = School(text, fileName);
-                    if (t == "Histórico escolar" && Has(nt, @"ensino medio") && !curso.Success) c = "Ensino médio";
+                    if (Has(all, @"historico\s*escolar|historico (do aluno|academico)|(^|\W)historico(\W|$)"))
+                    {
+                        string nivel = null;
+                        if (school == null) nivel = First(nt, (@"ensino medio|2o grau|segundo grau", "Ensino médio"), (@"ensino fundamental|1o grau|primeiro grau", "Ensino fundamental"), (@"graduacao|bacharelado|tecnologo|superior", "Graduação"), (@"ensino tecnico|curso tecnico", "Curso técnico"));
+                        return Join("Histórico escolar", school ?? nivel);
+                    }
+                    if (Has(nt, @"certificado de conclusao do ensino medio|conclusao do ensino medio")) return Join("Certificado de conclusão do ensino médio", school);
+                    if (Has(nt, @"certificado de conclusao do ensino fundamental|conclusao do ensino fundamental")) return Join("Certificado de conclusão do ensino fundamental", school);
+                    var curso = Regex.Match(text, @"(?i)(?:curso superior de tecnologia em|curso superior de|curso t[ée]cnico em|curso de|bacharel(?:ado)? em|licenciatura em|tecn[óo]logo em|t[ée]cnico em|gradua[çc][ãa]o em|p[óo]s-gradua[çc][ãa]o em|especializa[çc][ãa]o em|mestrado em|doutorado em|mba em)\s+([A-Za-zÀ-ÿ ]{3,50}?)(?:[,.\n]| na | pela | conferido| no | da | do |$)");
+                    string c = curso.Success ? ToTitle(curso.Groups[1].Value.Trim().ToLower(PtBr)) : FileSubject(fileName, text, person, school);
+                    var t = Has(nt, @"(^|\W)mba(\W|$)") ? "Diploma de MBA" : Has(nt, @"pos-graduacao|especializacao") ? "Certificado de pós-graduação" : Has(nt, @"curso tecnico|tecnico em") ? "Diploma técnico" : "Diploma";
+                    if (c != null && Classifier.Norm(c) == Classifier.Norm(t)) c = null;
                     return Join(t, c, school);
+                }
+
+                case "escolar":
+                {
+                    var t = First(nt, (@"declaracao de matricula|atestado de matricula|comprovante de matricula", "Declaração de matrícula"), (@"declaracao de escolaridade|atestado de escolaridade", "Declaração de escolaridade"),
+                        (@"declaracao de frequencia|atestado de frequencia", "Declaração de frequência"), (@"declaracao de conclusao", "Declaração de conclusão"), (@"declaracao de transferencia|transferencia", "Declaração de transferência"),
+                        (@"boletim", "Boletim escolar"), (@"ficha de matricula|requerimento de matricula|rematricula", "Ficha de matrícula")) ?? "Documento escolar";
+                    var y = YearAfter(nt, @"ano letivo|ano|exercicio") ?? DateAfter(nt, @"emitid[ao] em|data|em", 40)?.Year ?? SignYear(nt);
+                    return Join(t, School(text, fileName), y?.ToString());
                 }
 
                 case "comprovante":
@@ -323,8 +345,34 @@ namespace Arca
                     var ben = CompanyAfter(text, @"benefici[aá]rio|cedente|favorecido");
                     if (ben != null && Classifier.Norm(ben).Contains("pagador")) ben = null;
                     var mes = refm ?? DateAfter(nt, @"vencimento|(^|\W)venc\.?\W", 40);
-                    var t = First(nt, (@"mensalidade", "Mensalidade"), (@"fatura do cartao|cartao de credito", "Fatura do cartão"), (@"parcela", "Parcela")) ?? "Boleto";
+                    var t = First(nt, (@"mensalidade", "Mensalidade"), (@"fatura do cartao|cartao de credito|fatura do seu cartao", "Fatura do cartão"), (@"parcela", "Parcela")) ?? "Boleto";
+                    if (t == "Fatura do cartão") ben = First(all, Banks) ?? ben;
+                    else if (ben == null) ben = First(nt, Banks);
                     return Join(t, ben, mes != null ? MonthText(mes.Value) : null);
+                }
+
+                case "multa":
+                {
+                    var d = DateAfter(nt, @"data da infracao|data/hora|data do cometimento|cometida em|data", 50);
+                    var t = Has(nt, @"notificacao de penalidade") ? "Multa de trânsito (penalidade)" : Has(nt, @"notificacao de autuacao|auto de infracao") ? "Multa de trânsito (autuação)" : "Multa de trânsito";
+                    var org = First(all, (@"(^|\W)der(\W|$)|departamento de estradas", "DER"), (@"(^|\W)prf(\W|$)|policia rodoviaria federal", "PRF"), (@"cet(\W|$)|companhia de engenharia de trafego", "CET"), (@"detran", "Detran"), (@"(^|\W)dnit(\W|$)", "DNIT"), (@"prefeitura", "Prefeitura"));
+                    return Join(t, Plate(text) ?? org, d != null ? MonthText(d.Value) : null);
+                }
+
+                case "pagamento":
+                {
+                    var t = Has(all, @"(^|\W)pix(\W|$)") ? "Comprovante de Pix" : Has(nt, @"transferencia|\bted\b|\bdoc\b") ? "Comprovante de transferência" : Has(nt, @"recibo") ? "Recibo" : "Comprovante de pagamento";
+                    var who = CompanyAfter(text, @"favorecido|destinat[aá]rio|recebedor|nome do recebedor|benefici[aá]rio|para|empresa|raz[aã]o social|recebi(?:mos)? de");
+                    if (who != null && Regex.IsMatch(Classifier.Norm(who), @"^(o |a )?(valor|pagamento|conta|cpf|cnpj|chave|data|banco|instituicao)")) who = null;
+                    var d = DateAfter(nt, @"data do pagamento|data da transferencia|pago em|realizad[ao] em|data", 40) ?? FirstDate(nt);
+                    return Join(t, who ?? First(nt, Banks), d != null ? d.Value.ToString("dd-MM-yyyy") : null);
+                }
+
+                case "extrato":
+                {
+                    var d = refm ?? DateAfter(nt, @"periodo|de|data", 30) ?? FirstDate(nt);
+                    var t = Has(nt, @"investimento|aplicac|cdb|tesouro") ? "Extrato de investimentos" : Has(nt, @"fgts") ? "Extrato do FGTS" : "Extrato bancário";
+                    return Join(t, First(all, Banks), d != null ? MonthText(d.Value) : null);
                 }
 
                 case "ipva":
@@ -379,6 +427,18 @@ namespace Arca
 
                 case "saude":
                 {
+                    if (Has(all, @"atestado de saude ocupacional|(^|\W)aso(\W|$)|exame (admissional|demissional|periodico)"))
+                    {
+                        var tp = First(nt, (@"admissional", "admissional"), (@"demissional", "demissional"), (@"periodico", "periódico"), (@"retorno ao trabalho", "retorno ao trabalho"), (@"mudanca de (funcao|risco)", "mudança de função"));
+                        var emp = CompanyAfter(text, @"empresa|empregador|raz[aã]o social");
+                        var dd = DateAfter(nt, @"data|emitido|realizado", 40) ?? FirstDate(nt);
+                        return Join("ASO" + (tp != null ? " " + tp : ""), emp, dd?.Year.ToString());
+                    }
+                    if (Has(nt, @"solicitacao de exames?|pedido de exames?|guia sp/?sadt|requisicao de exames?|solicito"))
+                    {
+                        var dd = DateAfter(nt, @"data", 30) ?? FirstDate(nt);
+                        return Join("Pedido de exame", HealthPlace(text), dd != null ? MonthText(dd.Value) : null);
+                    }
                     var t = First(all, (@"carteira de vacinacao|cartao de vacina|vacinacao", "Carteira de vacinação"), (@"atestado", "Atestado médico"),
                         (@"receituario|receita medica|prescricao|(^|\W)receita(\W|$)", "Receita médica"),
                         (@"plano de saude|carteirinha|unimed|amil|hapvida|notredame|bradesco saude|sulamerica saude", "Plano de saúde"),
@@ -408,6 +468,10 @@ namespace Arca
                         return Join(t, emp, mes != null ? (t == "Holerite do 13º" ? mes.Value.Year.ToString() : MonthText(mes.Value)) : null);
                     }
                     if (Has(all, @"termo de rescisao|rescisao")) return Join("Termo de rescisão", CompanyAfter(text, @"empregador|raz[aã]o social"), SignYear(nt)?.ToString());
+                    if (Has(all, @"seguro[- ]desemprego")) return Join("Seguro-desemprego", SignYear(nt)?.ToString());
+                    if (Has(all, @"aviso de ferias|recibo de ferias")) { var d2 = DateAfter(nt, @"periodo de gozo|inicio|gozo", 50) ?? FirstDate(nt); return Join("Férias", CompanyAfter(text, @"empregador|empresa|raz[aã]o social"), d2?.Year.ToString()); }
+                    if (Has(all, @"aviso previo")) return Join("Aviso prévio", CompanyAfter(text, @"empregador|empresa|raz[aã]o social"), SignYear(nt)?.ToString());
+                    if (Has(all, @"declaracao de vinculo|carta de referencia|declaracao de trabalho")) return Join("Declaração de vínculo", CompanyAfter(text, @"empregador|empresa|raz[aã]o social"), SignYear(nt)?.ToString());
                     if (Has(all, @"fgts")) { var d = FirstDate(nt); return Join("Extrato do FGTS", d != null ? MonthText(d.Value) : null); }
                     if (Has(all, @"carteira de trabalho|ctps")) return "Carteira de trabalho";
                     return null;
@@ -439,6 +503,14 @@ namespace Arca
             return null;
         }
 
+        static readonly (string re, string name)[] Banks =
+        {
+            (@"nubank|nu pagamentos", "Nubank"), (@"banco inter|(^|\W)inter s\.?a|bancointer", "Inter"), (@"(^|\W)c6( bank)?(\W|$)", "C6 Bank"), (@"itau|itaucard", "Itaú"), (@"bradesco|bradescard", "Bradesco"),
+            (@"santander", "Santander"), (@"banco do brasil|ourocard|(^|\W)bb(\W|$)", "Banco do Brasil"), (@"caixa economica|(^|\W)caixa(\W|$)", "Caixa"), (@"mercado pago", "Mercado Pago"),
+            (@"picpay", "PicPay"), (@"pagbank|pagseguro", "PagBank"), (@"sicoob", "Sicoob"), (@"sicredi", "Sicredi"), (@"(^|\W)neon(\W|$)", "Neon"), (@"banco pan|(^|\W)pan(\W|$)", "Banco Pan"),
+            (@"btg", "BTG Pactual"), (@"xp investimentos|(^|\W)xp(\W|$)", "XP"), (@"banco original", "Banco Original"), (@"will bank", "Will Bank"), (@"porto bank|cartao porto", "Porto Bank"),
+        };
+
         // ---------------- escola / curso / nome do arquivo ----------------
 
         /// <summary>Primeiros nomes das pessoas do cofre e da conta do Windows (para não usar nome de gente como assunto).</summary>
@@ -468,15 +540,45 @@ namespace Arca
             (@"instituto federal|(^|\W)if[a-z]{1,3}(\W|$)", "Instituto Federal"), (@"(^|\W)senai cimatec", "Senai Cimatec"), (@"escola de saude|enap", "Enap"), (@"bubble\.io|bubble academy", "Bubble"),
         };
 
-        /// <summary>De onde vem: escola, plataforma ou instituição (lista conhecida, ou "Universidade X", "Faculdade X"...).</summary>
+        /// <summary>De onde vem: escola, plataforma ou instituição (lista conhecida, rótulo "Escola:", "E.E. Prof. X", "Universidade X"...).</summary>
         static string School(string text, string fileName)
         {
-            var all = Classifier.Norm(text ?? "") + " \n " + Classifier.Norm(System.IO.Path.GetFileNameWithoutExtension(fileName ?? "")).Replace('_', ' ');
+            text ??= "";
+            var all = Classifier.OcrFix(Classifier.Norm(text)) + " \n " + Classifier.Norm(System.IO.Path.GetFileNameWithoutExtension(fileName ?? "")).Replace('_', ' ');
+            // rótulo: "Escola: E.E. Fulano", "Estabelecimento de ensino: ...", "Unidade escolar: ..."
+            var lab = Regex.Match(text, @"(?im)(?:nome da escola|nome do estabelecimento|estabelecimento(?: de ensino)?|unidade escolar|unidade de ensino|institui[çc][ãa]o(?: de ensino)?|escola)\s*[:\-–]\s*([^\n\r]{4,60})");
+            if (lab.Success) { var v = SchoolClean(lab.Groups[1].Value); if (v != null) return v; }
+            // "E.E. PROF. JOSÉ DA SILVA", "EMEF Fulano", "Colégio Objetivo", "Escola Estadual X", "ETEC Fulano"
+            var m = Regex.Match(text, @"(?m)\b((?:E\.\s?E\.|EE|E\.\s?M\.|EMEF|EMEI|EMEB|EEEFM|EEEM|EEFM|CIEP|CEU|ETEC|E\.\s?T\.\s?E\.\s?C\.|Escola Estadual|Escola Municipal|Escola Técnica|Escola Tecnica|ESCOLA ESTADUAL|ESCOLA MUNICIPAL|ESCOLA T[ÉE]CNICA|Col[ée]gio|COL[ÉE]GIO|Instituto Federal|INSTITUTO FEDERAL)(?![A-Za-zÀ-ÿ])[ .]*[^\n\r]{3,55})");
+            if (m.Success) { var v = SchoolClean(m.Groups[1].Value); if (v != null) return v; }
             var known = First(all, Schools);
             if (known != null) return known;
-            var m = Regex.Match(text ?? "", @"(?m)\b((?:Universidade|Faculdade|Centro Universit[áa]rio|Instituto|Escola|Col[ée]gio)[ ]+(?:de |do |da |dos |das )?[A-ZÀ-Ý][A-Za-zÀ-ÿ]+(?:[ ]+(?:de |do |da |e )?[A-ZÀ-Ý][A-Za-zÀ-ÿ]+){0,3})");
-            if (m.Success && m.Groups[1].Value.Length <= 45) return Classifier.TitleIfUpper(m.Groups[1].Value.Trim());
+            m = Regex.Match(text, @"(?m)\b((?:Universidade|UNIVERSIDADE|Faculdade|FACULDADE|Centro Universit[áa]rio|CENTRO UNIVERSIT[ÁA]RIO|Escola|ESCOLA|Instituto|INSTITUTO)[ ]+[^\n\r]{3,50})");
+            if (m.Success) { var v = SchoolClean(m.Groups[1].Value); if (v != null) return v; }
             return null;
+        }
+
+        static string SchoolClean(string s)
+        {
+            if (string.IsNullOrWhiteSpace(s)) return null;
+            s = Regex.Replace(s, @"(?i)\s*(cnpj|cie|c[oó]digo|inep|endere[cç]o|rua |av\.|avenida|telefone|tel\.|fone|cep|munic[ií]pio|cidade|diretoria|ato de cria|resolu[çc]|portaria|-\s*\d|\d{2}\.\d{3}|\(\d{2}\)).*$", "");
+            s = Regex.Replace(s, @"\s+[-–|]\s+.*$", "");
+            s = Regex.Replace(s, @"(?i)\s*(,|;| certific| declar| atest| confer| torna p[úu]blico| no uso).*$", "");
+            s = Regex.Replace(s, @"[\s,.;:\-–]+$", "").Trim();
+            s = Regex.Replace(s, @"\s+", " ");
+            if (s.Count(char.IsLetter) < 4) return null;
+            var n = Classifier.Norm(s);
+            if (Regex.IsMatch(n, @"^(escola|colegio|instituto|faculdade|universidade)( (de|do|da))?$")) return null;
+            if (Regex.IsMatch(n, @"(certifica|declara|historico|conferimos|atestamos|aluno|nome)")) return null;
+            if (s.Length > 50) { var cut = s.Substring(0, 50); var sp = cut.LastIndexOf(' '); s = sp > 15 ? cut.Substring(0, sp) : cut; }
+            s = Classifier.TitleIfUpper(s);
+            // siglas de escola ficam em maiúsculas
+            s = Regex.Replace(s, @"^(?i:e\.\s?e\.)\s*", "E.E. ");
+            s = Regex.Replace(s, @"^(?i:(emef|emei|emeb|eeefm|eeem|eefm|ciep|ceu|etec|ee))\b", x => x.Value.ToUpperInvariant());
+            s = Regex.Replace(s, @"\b(?i:prof)\.?\s", "Prof. ");
+            s = Regex.Replace(s, @"\b(?i:profa)\.?\s", "Profa. ");
+            s = Regex.Replace(s, @"\b(?i:dr)\.?\s", "Dr. ");
+            return s;
         }
 
         static readonly Regex CourseRe = new(
@@ -496,7 +598,17 @@ namespace Arca
             return null;
         }
 
-        static readonly Regex GenericFileWords = new(@"^(certificados?|certificado de conclusao|certificado de participacao|cert|diploma|documento|arquivo|scan|scanner|digitalizacao|digitalizado|img|image|imagem|foto|download|whatsapp image.*|screenshot.*|captura de tela.*|pdf|copia|final|novo|nova|v\d+|\d+|\(\d+\))$", RegexOptions.Compiled);
+        // palavras de nome de arquivo que não dizem o assunto (scanner, img, digitalização, datas, números...)
+        static readonly HashSet<string> GenericWords = new()
+        {
+            "scan","scanner","scaneado","escaneado","escanear","digitalizacao","digitalizacoes","digitalizado","digitalizada","img","image","imagem","imagens","foto","fotos","photo","pic","picture",
+            "whatsapp","wa","screenshot","captura","tela","print","download","downloads","documento","documentos","doc","docs","arquivo","arquivos","file","pdf","jpg","jpeg","png","copia","copy",
+            "final","novo","nova","new","versao","v","cam","camera","dcim","microsoft","lens","office","adobe","camscanner","genius","mobile","cs","de","do","da","dos","das","e","em","a","o","sem","titulo","untitled",
+            "certificado","certificados","cert","diploma","atestado","declaracao","historico","comprovante","conta","fatura","boleto","recibo","nota","fiscal","contrato","pessoal","pessoais",
+        };
+
+        static bool GenericWord(string w) =>
+            GenericWords.Contains(w) || Regex.IsMatch(w, @"^\d+$|^\(\d+\)$|^\d{1,4}[-.]\d{1,2}([-.]\d{1,4})?$|^(img|dsc|pxl|wa|vid|scan|doc)\d+|^\d+[a-z]{1,3}$|^[a-f0-9]{8,}$");
 
         /// <summary>
         /// O que o nome do arquivo já diz de útil ("Certificado - NoCode StartUp - Kevin - Bubble Avançado" → "Bubble Avançado"):
@@ -521,13 +633,21 @@ namespace Arca
                 // "Certificado de Bubble" → "Bubble"
                 seg = Regex.Replace(seg, @"(?i)^certificados?\s+(de\s+conclus[ãa]o\s+)?(d[oae]s?\s+)?(curso\s+(de\s+)?)?", "").Trim();
                 var n = Classifier.Norm(seg);
-                if (n.Count(char.IsLetter) < 4 || GenericFileWords.IsMatch(n)) continue;
+                var words = n.Split(new[] { ' ', '.', '(', ')' }, StringSplitOptions.RemoveEmptyEntries);
+                // só palavras genéricas, números e datas: não diz nada
+                if (words.All(GenericWord)) continue;
+                if (words.Where(w => !GenericWord(w)).Sum(w => w.Count(char.IsLetter)) < 4) continue;
                 if (nschool != null && n.Replace(" ", "") == nschool) continue;
-                var words = n.Split(' ', StringSplitOptions.RemoveEmptyEntries);
                 // nome de gente: a maioria das palavras é nome conhecido
                 int pw = words.Count(w => personWords.Contains(w));
                 if (pw > 0 && pw * 2 >= words.Count(w => w.Length > 2)) continue;
                 if (Regex.IsMatch(n, @"^\d{6,}$|^[a-z]{0,3}\d{5,}")) continue;
+                // tira as palavras genéricas da ponta ("Scanner Historico Fulano 2023" → "Fulano")
+                var parts = Regex.Split(seg, @"\s+").ToList();
+                while (parts.Count > 0 && GenericWord(Classifier.Norm(parts[0]).Trim('.', '(', ')'))) parts.RemoveAt(0);
+                while (parts.Count > 0 && GenericWord(Classifier.Norm(parts[^1]).Trim('.', '(', ')'))) parts.RemoveAt(parts.Count - 1);
+                seg = string.Join(" ", parts);
+                if (seg.Count(char.IsLetter) < 4) continue;
                 keep.Add(seg);
             }
             if (keep.Count == 0) return null;
@@ -551,6 +671,8 @@ namespace Arca
             if (m.Success && m.Groups[1].Value.Length <= 40) return Classifier.TitleIfUpper(m.Groups[1].Value.Trim());
             m = Regex.Match(text ?? "", @"(?i)\b(HOSPITAL|CL[ÍI]NICA|LABORAT[ÓO]RIO)[ ]+([A-ZÀ-Ý ]{3,30})");
             if (m.Success) return Classifier.TitleIfUpper((m.Groups[1].Value + " " + m.Groups[2].Value).Trim());
+            m = Regex.Match(text ?? "", @"\b(Dra?\.?)[ ]+([A-ZÀ-Ý][a-zà-ÿ]+(?:[ ]+[A-ZÀ-Ý][a-zà-ÿ]+)?)");
+            if (m.Success) return (m.Groups[1].Value.TrimEnd('.') + ". " + m.Groups[2].Value).Trim();
             return null;
         }
 

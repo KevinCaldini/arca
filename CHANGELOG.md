@@ -3,7 +3,7 @@
 ## 1.0.0
 - Primeira versão do Arca: um cofre de documentos para o Windows.
 - Abre com o Windows Hello (PIN, digital ou rosto), a mesma janela de segurança do Windows. Sem senha nova.
-- Procura no PC documentos pessoais (RG, CNH, CPF, certidões, título de eleitor, reservista, cartão do SUS, PIS, carteira profissional, RNM, carteira de estudante), certificados de cursos, comprovantes de residência, boletos, IPTU, IPVA, notas fiscais, garantias, contratos, escrituras, seguros, exames e holerites. Lê PDF, Word e fotos (com o reconhecimento de texto do próprio Windows).
+- Procura no PC documentos pessoais (RG, CNH, CPF, certidões, título de eleitor, reservista, cartão do SUS, PIS, carteira profissional, RNM, carteira de estudante), certificados de cursos, históricos escolares, declarações de matrícula, multas, comprovantes de Pix, extratos, ASO, férias, comprovantes de residência, boletos, IPTU, IPVA, notas fiscais, garantias, contratos, escrituras, seguros, exames e holerites. Lê PDF, Word e fotos (com o reconhecimento de texto do próprio Windows).
 - Separa sozinho por pessoa (pelo nome escrito no documento ou por pastas como "Pai" e "Mãe") e pelo assunto: Pessoais, Casa, Veículos, Contas, Seguros, Garantias, Contratos, Saúde, Educação, Viagens e Trabalho e impostos. Um seguro de moto vai para Veículos, um contrato de aluguel vai para Casa.
 - Avisa o que está vencendo: documentos, boletos, seguros e garantias, com notificação do Windows mesmo com o app fechado.
 - Na revisão do que foi achado, cada documento mostra o nome real do arquivo e a pasta de onde veio, com um botão para abrir o local no Windows.

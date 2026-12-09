@@ -158,7 +158,7 @@ namespace Arca
             }
             Build();
             ShowDialog(new ScrollViewer { Content = grid, MaxHeight = 380 }, "Tipo do documento", 520, null, "notas",
-                DialogButton("Salvar", true, () => { if (d.Kind != sel) { d.Kind = sel; Store.Save(); Refresh(); } }),
+                DialogButton("Salvar", true, () => { if (d.Kind != sel) { d.Kind = sel; d.ManualKind = true; Store.Save(); Refresh(); } }),
                 DialogButton("Novo tipo", false, () => EditKind(null, nk => ChooseKindReopen(d, nk ?? sel))),
                 DialogButton("Cancelar", false, null));
         }

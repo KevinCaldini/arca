@@ -61,14 +61,18 @@ namespace Arca
                      new[] { @"carteir(a|inha) de estudante|7", @"carteira estudantil|7" }),
             Mk("docpessoal", new[] { @"documento de identificacao|3", @"carteira de identidade|2", @"documento oficial|2", @"identificacao civil|3", @"carteira funcional|5", @"carteira de identidade militar|5", @"identidade funcional|5" },
                      new[] { @"(^|[^a-z])documentos? (pessoa(l|is)|de identificacao)|6", @"(^|[^a-z])(meus )?documentos? (do|da|de) [a-z]+|4", @"carteira funcional|6", @"carteirinha|5" }),
-            Mk("diploma", new[] { @"(^|\W)diploma(\W|$)|5", @"historico escolar[\s\S]{0,400}(disciplina|componente curricular|media final|frequencia)|5", @"conferido o grau|4", @"colacao de grau|4", @"ensino (medio|fundamental)|2", @"bacharel|2", @"graduacao em|2" },
-                     new[] { @"diploma|6", @"historico escolar|6" }),
-            Mk("curso", new[] { @"certificamos que|6", @"certifica(-se)? que|4", @"carga horaria|4", @"concluiu (o|com exito|com aproveitamento)|3", @"participou (do|da)|3", @"(^|\W)curso(\W|$)|2", @"workshop|2", @"treinamento|2", @"(\d+) ?(h|horas)(\W|$)|1", @"certificado de conclusao|3", @"certificado de participacao|5" },
+            Mk("diploma", new[] { @"(^|\W)diploma(\W|$)|5", @"historico\s*escolar|7", @"historico (do aluno|academico)|6", @"conferido o grau|4", @"colacao de grau|4", @"ensino (medio|fundamental)|2", @"bacharel|2", @"graduacao em|2",
+                                  @"certificado de conclusao do ensino (medio|fundamental)|7", @"componentes? curricular|3", @"(^|\W)disciplinas?(\W|$)|1", @"(^|\W)serie(\W|$)|1" },
+                     new[] { @"diploma|6", @"historico|6" }),
+            Mk("escolar", new[] { @"declaracao de (matricula|escolaridade|frequencia|conclusao|transferencia)|7", @"atestado de (matricula|frequencia|escolaridade)|7", @"boletim (escolar|de notas)?|5", @"comprovante de matricula|7",
+                                  @"requerimento de matricula|5", @"ficha de matricula|6", @"rematricula|4", @"(^|\W)(aluno|aluna|estudante)(\W|$)|1", @"ano letivo|2", @"(^|\W)(ra|r\.a\.)\s*[:\-]?\s*\d{4,}|2" },
+                     new[] { @"boletim|7", @"declaracao (de )?(matricula|escolar|escolaridade)|7", @"matricula escolar|7", @"comprovante de matricula|7" }),
+            Mk("curso", new[] { @"certificamos que|6", @"certifica(-se)? que|4", @"carga horaria|4", @"concluiu (o|com exito|com aproveitamento)|3", @"participou (do|da)|3", @"(^|\W)curso(\W|$)|2", @"workshop|2", @"treinamento|2", @"(\d+) ?(h|horas)(\W|$)|1", @"certificado de conclusao|3", @"certificado de participacao|5", @"(^|\W)certificado(\W|$)|3" },
                      new[] { @"certificado|5", @"(^|[^a-z])curso([^a-z]|$)|4", @"certificate|5" }),
             Mk("comprovante", new[] { @"comprovante de (residencia|endereco)|6", @"conta de (energia|luz|agua|gas)|4", @"energia eletrica|3", @"kwh|2",
                                       @"unidade consumidora|3", @"(fatura|conta) de agua|4", @"saneamento|2",
                                       @"(sabesp|cedae|copasa|sanepar|embasa|compesa|caesb|corsan|casan)|3",
-                                      @"(enel|cpfl|cemig|copel|neoenergia|coelba|celesc|equatorial|energisa|elektro|light s\.?a)|3", @"(comgas|naturgy)|3" },
+                                      @"(enel|cpfl|cemig|copel|neoenergia|coelba|celesc|equatorial|energisa|elektro|light s\.?a)|3", @"(comgas|naturgy)|3", @"conta (de )?(internet|telefone|celular)|5", @"internet fibra|banda larga|(^|\W)fibra(\W|$)|3", @"(^|\W)(vivo|claro|tim)(\W|$)|2", @"(^|\W)fatura(\W|$)|1" },
                      new[] { @"comprovante (de )?(residencia|endereco)|7", @"conta (de )?(luz|agua|energia|gas)|6", @"(enel|sabesp|cpfl|cemig|copel|light)|5" }),
             Mk("iptu", new[] { @"iptu|5", @"imposto predial|5" }, new[] { @"iptu|7" }),
             Mk("condominio", new[] { @"condominio|3", @"taxa condominial|4" }, new[] { @"condominio|6" }),
@@ -83,18 +87,36 @@ namespace Arca
             Mk("ipva", new[] { @"ipva|5", @"licenciamento anual|3", @"(^|\W)dpvat|2" }, new[] { @"ipva|7", @"licenciamento|6" }),
             Mk("crlv", new[] { @"certificado de registro e licenciamento|6", @"(^|\W)crlv|5", @"(^|\W)crv(\W|$)|3", @"renavam|2", @"chassi|2" },
                      new[] { @"crlv|7", @"(^|[^a-z])crv([^a-z]|$)|6", @"documento do (carro|veiculo|moto)|6" }),
+            Mk("multa", new[] { @"auto de infracao|6", @"notificacao de (autuacao|penalidade)|7", @"infracao de transito|6", @"multa de transito|6", @"(^|\W)ait(\W|$)|2", @"codigo da infracao|4", @"orgao autuador|5" },
+                     new[] { @"multa|7", @"infracao|6", @"autuacao|6" }),
+            Mk("pagamento", new[] { @"comprovante de (pagamento|transferencia|pix|deposito)|7", @"transferencia (pix|realizada|efetuada)|5", @"(^|\W)pix(\W|$)|2", @"id da transacao|id/transacao|e2e|4", @"autenticacao (mecanica|bancaria)|3", @"pagamento (efetuado|realizado)|4", @"recibo de pagamento|5" },
+                     new[] { @"comprovante (de )?(pagamento|pix|transferencia)|7", @"(^|[^a-z])pix([^a-z]|$)|6", @"recibo|5" }),
+            Mk("extrato", new[] { @"extrato (de conta|bancario|mensal|consolidado|da conta)|6", @"saldo anterior|4", @"saldo (disponivel|final|do dia)|3", @"lancamentos|2", @"(^|\W)extrato(\W|$)|3" },
+                     new[] { @"extrato|7" }),
             Mk("notafiscal", new[] { @"danfe|5", @"nota fiscal|4", @"(^|\W)nfc?-?e(\W|$)|3", @"chave de acesso|3", @"documento auxiliar da nota|5" },
                      new[] { @"nota fiscal|7", @"danfe|7", @"(^|[^a-z])nfc?-?e([^a-z]|$)|6", @"(^|[^a-z])nf[ _-]|5" }),
             Mk("garantia", new[] { @"certificado de garantia|6", @"termo de garantia|6", @"garantia estendida|5", @"prazo de garantia|3" }, new[] { @"garantia|7" }),
             Mk("apolice", new[] { @"apolice|5", @"seguradora|3", @"segurado|2", @"vigencia|2", @"sinistro|1" }, new[] { @"apolice|7", @"seguro|6" }),
             Mk("saude", new[] { @"laudo|3", @"resultado de exame|4", @"(^|\W)exames?(\W|$)|2", @"receituario|4", @"receita medica|4", @"prescricao|3", @"(^|\W)crm(\W|$)|2",
-                                @"paciente|2", @"carteira de vacinacao|5", @"vacina|3", @"plano de saude|3", @"(unimed|amil|hapvida|notredame|sulamerica saude|bradesco saude)|3", @"atestado|3" },
+                                @"paciente|2", @"carteira de vacinacao|5", @"vacina|3", @"plano de saude|3", @"(unimed|amil|hapvida|notredame|sulamerica saude|bradesco saude)|3", @"atestado|3",
+                                @"solicitacao de exames?|4", @"pedido de exames?|4", @"guia sp/?sadt|5", @"atestado de saude ocupacional|6", @"exame (admissional|demissional|periodico)|5" },
                      new[] { @"exame|6", @"laudo|6", @"receita|5", @"vacina|6", @"atestado|6", @"unimed|5", @"plano de saude|6" }),
-            Mk("trabalho", new[] { @"holerite|5", @"contracheque|5", @"demonstrativo de pagamento|5", @"carteira de trabalho|5", @"(^|\W)ctps(\W|$)|5", @"(^|\W)fgts|3", @"termo de rescisao|5" },
-                     new[] { @"holerite|7", @"contracheque|7", @"ctps|7", @"fgts|6", @"rescisao|6" }),
+            Mk("trabalho", new[] { @"holerite|5", @"contracheque|5", @"demonstrativo de pagamento|5", @"carteira de trabalho|5", @"(^|\W)ctps(\W|$)|5", @"(^|\W)fgts|3", @"termo de rescisao|5", @"aviso de ferias|6", @"recibo de ferias|6", @"seguro[- ]desemprego|7", @"aviso previo|5", @"declaracao de vinculo|6" },
+                     new[] { @"holerite|7", @"contracheque|7", @"ctps|7", @"fgts|6", @"rescisao|6", @"ferias|6", @"seguro[ -]?desemprego|7" }),
             Mk("imposto", new[] { @"declaracao de ajuste anual|6", @"imposto (sobre a|de) renda|4", @"recibo de entrega|2", @"receita federal|2", @"(^|\W)darf(\W|$)|4" },
                      new[] { @"irpf|7", @"imposto de renda|7", @"darf|6", @"declaracao ir|6" }),
         };
+
+        /// <summary>Conserta trocas comuns do reconhecimento de texto em palavras: "hist0rico" → "historico", "escoIar" já vira minúscula.</summary>
+        public static string OcrFix(string nt)
+        {
+            if (string.IsNullOrEmpty(nt)) return nt;
+            nt = Regex.Replace(nt, @"(?<=[a-z])0(?=[a-z])|(?<=[a-z]{2})0(?![0-9])|(?<![0-9])0(?=[a-z]{2})", "o");
+            nt = Regex.Replace(nt, @"(?<=[a-z])1(?=[a-z])", "l");
+            nt = Regex.Replace(nt, @"(?<=[a-z])5(?=[a-z])", "s");
+            nt = Regex.Replace(nt, @"(?<=[a-z])\|(?=[a-z])", "l");
+            return nt;
+        }
 
         public static string Norm(string s)
         {
@@ -114,7 +136,7 @@ namespace Arca
         public static Result Classify(string fileName, string text, string fullPath)
         {
             var nf = Norm(System.IO.Path.GetFileNameWithoutExtension(fileName)).Replace('_', ' ');
-            var nt = Norm(text ?? "");
+            var nt = OcrFix(Norm(text ?? ""));
             if (nt.Length > 12000) nt = nt.Substring(0, 12000);
 
             var scores = new Dictionary<string, int>();
@@ -131,6 +153,7 @@ namespace Arca
             var best = scores.OrderByDescending(kv => kv.Value).First();
             string kind = best.Key;
             // tipos específicos ganham do genérico quando aparecem com força
+            if (kind == "boleto" && Sc("pagamento") >= 7) kind = "pagamento";
             if (kind == "boleto" || kind == "comprovante")
             {
                 if (Sc("iptu") >= 5) kind = "iptu";
@@ -142,7 +165,12 @@ namespace Arca
             if (kind == "contrato" && Sc("apolice") >= 5) kind = "apolice";
             if (kind == "rg" && Sc("cnh") >= 6) kind = "cnh";
             if (kind == "curso" && Sc("reservista") >= 6) kind = "reservista";
-            if (kind == "diploma" && Sc("curso") >= Sc("diploma") - 1 && Sc("curso") >= 8) kind = "curso";
+            bool historico = Regex.IsMatch(nt, @"historico\s*escolar|historico (do aluno|academico)") || Regex.IsMatch(nf, @"historico");
+            if (kind == "curso" && historico) kind = "diploma";
+            if (kind == "apolice" && Regex.IsMatch(nt + " " + nf, @"seguro[- ]?desemprego")) kind = "trabalho";
+            if (kind == "diploma" && !historico && Sc("curso") >= Sc("diploma") - 1 && Sc("curso") >= 8) kind = "curso";
+            if (kind == "escolar" && historico) kind = "diploma";
+            if (kind == "curso" && Regex.IsMatch(nt, @"conclusao do ensino (medio|fundamental)|conclu(iu|sao de) o ensino (medio|fundamental)")) kind = "diploma";
             if (kind == "notafiscal" && Sc("garantia") >= 6) kind = "garantia";
             int score = Sc(kind);
             if (score < 5) return null;

@@ -159,7 +159,7 @@ namespace Arca
                 PendingPage = null;
                 Go(target);
                 var st = Store.Index.Settings;
-                if (st.AutoName && !st.AutoNamedOld && Store.Index.Docs.Count > 0) _ = AutoNameVaultAsync(false, false);
+                if (st.AutoName && (!st.AutoNamedOld || !st.AutoNamedV2) && Store.Index.Docs.Count > 0) _ = AutoNameVaultAsync(!st.AutoNamedV2, false);
             }
             finally { _unlocking = false; }
         }
