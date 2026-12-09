@@ -34,9 +34,9 @@
                 <ColumnDefinition/>
             </Grid.ColumnDefinitions>
             <!-- menu lateral -->
-            <DockPanel x:Name="Nav" Grid.Column="0" Margin="8,4,8,8">
+            <DockPanel x:Name="Nav" Grid.Column="0" Margin="8,0,8,8">
                 <StackPanel x:Name="NavBottom" DockPanel.Dock="Bottom"/>
-                <TextBox x:Name="SearchBox" DockPanel.Dock="Top" Style="{StaticResource Box}" Tag="Pesquisar no cofre" Margin="2,2,2,10"/>
+                <TextBox x:Name="SearchBox" DockPanel.Dock="Top" Style="{StaticResource Box}" Tag="Pesquisar no cofre" Margin="0,0,10,12"/>
                 <ScrollViewer x:Name="NavScroll">
                     <StackPanel x:Name="NavList" Margin="0,0,10,0"/>
                 </ScrollViewer>

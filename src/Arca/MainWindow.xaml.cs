@@ -28,6 +28,7 @@ namespace Arca
             MinBtn.Content = Ui.Glyph("minimizar", "#E0E0E0", 20, 1.0);
             MaxBtn.Content = Ui.Glyph("maximizar", "#E0E0E0", 20, 1.0);
             CloseBtn.Content = Ui.Glyph("fechar", "#E0E0E0", 20, 1.0);
+            PreviewMouseWheel += OnSmoothWheel;
             SourceInitialized += (_, __) => ApplyBackdrop(new WindowInteropHelper(this).Handle);
             StateChanged += (_, __) =>
             {
@@ -238,6 +239,8 @@ namespace Arca
 
         void Show(FrameworkElement view)
         {
+            _preview = null; _previewGen++;
+            StopWheel();
             Host.Children.Clear();
             Host.Children.Add(view);
             Ui.Enter(view, 12, 200);

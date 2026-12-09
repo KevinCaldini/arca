@@ -84,7 +84,7 @@ namespace Arca
             else if (d.Expiry == null) info = Ui.Muted((d.FileDate ?? d.Added).ToString("MMM/yyyy", PtBr), 11.5);
             else info = Ui.Muted(Reminders.DaysLeft(d) < 0 ? "pago / vencido" : d.Expiry.Value.ToString("MMM/yyyy", PtBr), 11.5);
             var acts = new StackPanel { Orientation = Orientation.Horizontal, Visibility = Visibility.Collapsed };
-            acts.Children.Add(Ui.IconButton("abrir", "Abrir", (_, e) => { OpenDoc(d); e.Handled = true; }));
+            acts.Children.Add(Ui.IconButton("abrir", "Abrir com o programa do Windows", (_, e) => { OpenDoc(d); e.Handled = true; }));
             acts.Children.Add(Ui.IconButton("lapis", "Editar nome e tipo", (_, e) => { EditDoc(d); e.Handled = true; }));
             acts.Children.Add(Ui.IconButton("mover", "Mover para outra pasta", (_, e) => { MoveDoc(d); e.Handled = true; }));
             var more = Ui.IconButton("reticencias", "Mais opções", null);
@@ -98,7 +98,7 @@ namespace Arca
             var b = new Button { Content = g, Style = (Style)FindResource("CardBtn"), Margin = new Thickness(0, 0, 0, 5), Padding = new Thickness(12, 9, 10, 9), Cursor = System.Windows.Input.Cursors.Hand };
             b.MouseEnter += (_, __) => { acts.Visibility = Visibility.Visible; info.Visibility = Visibility.Hidden; };
             b.MouseLeave += (_, __) => { acts.Visibility = Visibility.Collapsed; info.Visibility = Visibility.Visible; };
-            b.Click += (_, __) => { if (_dragged) { _dragged = false; return; } OpenDoc(d); };
+            b.Click += (_, __) => { if (_dragged) { _dragged = false; return; } ShowPreview(d); };
             b.ContextMenu = DocMenu(d);
             MakeDraggable(b, d);
             return b;
@@ -107,7 +107,8 @@ namespace Arca
         ContextMenu DocMenu(Doc d)
         {
             var m = new ContextMenu();
-            m.Items.Add(Ui.Item("Abrir", "abrir", () => OpenDoc(d)));
+            m.Items.Add(Ui.Item("Visualizar", "busca", () => ShowPreview(d)));
+            m.Items.Add(Ui.Item("Abrir com o programa do Windows", "abrir", () => OpenDoc(d)));
             m.Items.Add(Ui.Item("Mover para…", "mover", () => MoveDoc(d)));
             m.Items.Add(Ui.Item("Editar nome e tipo…", "lapis", () => EditDoc(d)));
             if (d.OriginalName != null && d.OriginalName != d.Name)
@@ -319,7 +320,8 @@ namespace Arca
             var g = new Grid();
             g.RowDefinitions.Add(new RowDefinition());
             g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            var top = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top };
+            var top = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            Grid.SetRowSpan(top, 2);
             top.Children.Add(Ui.CategoryTile(cat, 38));
             var tx = new StackPanel { Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, MaxWidth = 170 };
             tx.Children.Add(Ui.T(Catalog.Leaf(cat), 15, "#F2F2F2", FontWeights.SemiBold));
@@ -474,17 +476,18 @@ namespace Arca
         FrameworkElement SectionWithSort(string title)
         {
             var s = Store.Index.Settings;
-            var g = new Grid();
+            var g = new Grid { Margin = new Thickness(2, 20, 0, 14) };
             g.ColumnDefinitions.Add(new ColumnDefinition());
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            g.Children.Add(Section(title));
-            var sp = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 6) };
-            var lbl = Ui.Muted("Ordenar por", 12); lbl.Margin = new Thickness(0, 0, 8, 0); sp.Children.Add(lbl);
+            var t = Ui.T(title, 15, "#B8B8B8", FontWeights.SemiBold); t.VerticalAlignment = VerticalAlignment.Center;
+            g.Children.Add(t);
+            var sp = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            var lbl = Ui.Muted("Ordenar por", 12); lbl.Margin = new Thickness(0, 0, 8, 0); lbl.VerticalAlignment = VerticalAlignment.Center; sp.Children.Add(lbl);
             var cur = SortOptions.FirstOrDefault(o => o.key == s.SortBy).label ?? "Vencimento";
             var bsp = new StackPanel { Orientation = Orientation.Horizontal };
             bsp.Children.Add(Ui.T(cur, 12.5));
             var ch = Ui.Glyph("baixo", "#A8A8A8", 10); ch.Margin = new Thickness(8, 0, 0, 0); bsp.Children.Add(ch);
-            var by = new Button { Style = (Style)FindResource("Btn"), Height = 28, Padding = new Thickness(10, 0, 10, 0), Content = bsp };
+            var by = new Button { Style = (Style)FindResource("Btn"), Height = 30, Padding = new Thickness(12, 0, 10, 0), Content = bsp };
             by.Click += (_, __) =>
             {
                 var m = new ContextMenu();
@@ -498,8 +501,14 @@ namespace Arca
             sp.Children.Add(by);
             if (s.SortBy != "padrao")
             {
-                var dir = Ui.IconButton(s.SortDesc ? "baixo" : "cima", s.SortDesc ? "Decrescente (Z → A, 9 → 0)" : "Crescente (A → Z, 0 → 9)", (_, __) => { s.SortDesc = !s.SortDesc; Store.Save(); Refresh(); });
-                dir.Margin = new Thickness(4, 0, 0, 0); dir.Width = 28; dir.Height = 28;
+                // mesmo estilo do seletor ao lado (fundo e hover iguais)
+                var dir = new Button
+                {
+                    Style = (Style)FindResource("Btn"), Width = 30, Height = 30, Padding = new Thickness(0), Margin = new Thickness(6, 0, 0, 0),
+                    Content = Ui.Glyph(s.SortDesc ? "baixo" : "cima", "#D0D0D0", 12),
+                    ToolTip = s.SortDesc ? "Decrescente (Z → A, 9 → 0)" : "Crescente (A → Z, 0 → 9)"
+                };
+                dir.Click += (_, __) => { s.SortDesc = !s.SortDesc; Store.Save(); Refresh(); };
                 sp.Children.Add(dir);
             }
             Grid.SetColumn(sp, 1); g.Children.Add(sp);

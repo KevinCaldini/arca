@@ -78,6 +78,7 @@ namespace Arca
         protected override void OnPreviewKeyDown(KeyEventArgs e)
         {
             if (e.Key == Key.Escape && Overlay.Visibility == Visibility.Visible && _dialogEsc != null) { _dialogEsc(); e.Handled = true; return; }
+            if (e.Key == Key.Escape && _preview != null && Overlay.Visibility != Visibility.Visible) { ClosePreview(true); e.Handled = true; return; }
             if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control && Store.IsOpen) { SearchBox.Focus(); e.Handled = true; return; }
             base.OnPreviewKeyDown(e);
         }
