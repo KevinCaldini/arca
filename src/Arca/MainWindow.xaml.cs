@@ -158,6 +158,8 @@ namespace Arca
                 var target = PendingPage ?? (Store.Index.Docs.Count == 0 ? "vazio" : "tudo");
                 PendingPage = null;
                 Go(target);
+                var st = Store.Index.Settings;
+                if (st.AutoName && !st.AutoNamedOld && Store.Index.Docs.Count > 0) _ = AutoNameVaultAsync(false, false);
             }
             finally { _unlocking = false; }
         }

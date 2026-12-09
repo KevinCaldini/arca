@@ -44,6 +44,10 @@ namespace Arca
         /// <summary>Pessoa disse "não avisar mais" (pago, renovado...).</summary>
         public bool Dismissed { get; set; }
         public string LastNotice { get; set; }
+        /// <summary>Nome do arquivo quando entrou no cofre (antes de ganhar nome pelo conteúdo).</summary>
+        public string OriginalName { get; set; }
+        /// <summary>A pessoa renomeou à mão: o nome automático não mexe mais.</summary>
+        public bool ManualName { get; set; }
     }
 
     public sealed class VaultSettings
@@ -51,6 +55,10 @@ namespace Arca
         public int AlertDays { get; set; } = 30;
         public bool Notifications { get; set; } = true;
         public int LockMinutes { get; set; } = 5;
+        /// <summary>Dá nome aos documentos pelo que está escrito neles.</summary>
+        public bool AutoName { get; set; } = true;
+        /// <summary>Documentos antigos já passaram pela renomeação automática.</summary>
+        public bool AutoNamedOld { get; set; }
     }
 
     public sealed class VaultIndex
@@ -235,6 +243,14 @@ namespace Arca
                 }
             }
             File.Move(tmp, dest, true);
+        }
+
+        /// <summary>Nome livre na pasta (pessoa + categoria): acrescenta (2), (3)...</summary>
+        public static string UniqueName(string title, string ext, string personId, string category, Doc except = null, IEnumerable<string> alsoTaken = null)
+        {
+            var taken = new HashSet<string>(Index.Docs.Where(d => d != except && d.PersonId == personId && d.Category == category).Select(d => d.Name), StringComparer.OrdinalIgnoreCase);
+            if (alsoTaken != null) foreach (var t in alsoTaken) taken.Add(t);
+            return Namer.Unique(title, ext, taken.Contains);
         }
 
         public static string PersonName(string id) =>

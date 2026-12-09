@@ -13,7 +13,7 @@ namespace Arca
     /// <summary>Um documento achado no PC, ainda fora do cofre.</summary>
     public sealed class Found
     {
-        public string Path, Name, Root, Kind, Category, PersonName, Relation, ExpiryKind, Info, Hash;
+        public string Path, Name, FileName, Root, Kind, Category, PersonName, Relation, ExpiryKind, Info, Hash;
         public bool StrongName;
         public DateTime? Expiry;
         public DateTime FileDate;
@@ -169,7 +169,7 @@ namespace Arca
                     if (known.Contains(hash)) return;
                     var f = new Found
                     {
-                        Path = path, Name = fi.Name, Root = root, Kind = r.Kind, Category = r.Category, PersonName = r.PersonName, StrongName = r.StrongName,
+                        Path = path, FileName = fi.Name, Name = r.Title != null && Store.Index.Settings.AutoName ? r.Title + fi.Extension.ToLowerInvariant() : fi.Name, Root = root, Kind = r.Kind, Category = r.Category, PersonName = r.PersonName, StrongName = r.StrongName,
                         Relation = Classifier.RelationFromPath(path, root), Expiry = r.Expiry, ExpiryKind = r.ExpiryKind, Info = r.Info,
                         Hash = hash, Size = fi.Length, FileDate = fi.LastWriteTime, Selected = true
                     };

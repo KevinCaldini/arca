@@ -20,6 +20,8 @@ namespace Arca
             public string ExpiryKind;
             public string Info;
             public string Category;
+            /// <summary>Nome pelo conteúdo, sem extensão (null = mantém o do arquivo).</summary>
+            public string Title;
         }
 
         sealed class Rule { public string Kind; public (Regex re, int w)[] Text; public (Regex re, int w)[] File; }
@@ -132,6 +134,7 @@ namespace Arca
             res.Info = FindInfo(kind, text ?? "");
             res.PersonName = FindName(text ?? "", kind, out var strong);
             res.StrongName = strong;
+            res.Title = Namer.Build(kind, text ?? "", fileName);
             return res;
         }
 

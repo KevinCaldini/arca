@@ -109,8 +109,15 @@ namespace Arca
             m.Items.Add(Ui.Item("Mover para…", "mover", () => MoveDoc(d)));
             m.Items.Add(Ui.Item("Renomear…", "lapis", () => AskText("Renomear documento", "Nome", Path.GetFileNameWithoutExtension(d.Name), "Renomear", n =>
             {
-                d.Name = n + Path.GetExtension(d.Name); Store.Save(); Refresh();
+                d.OriginalName ??= d.Name;
+                d.Name = Store.UniqueName(Catalog.CleanName(n), Path.GetExtension(d.Name), d.PersonId, d.Category, d); d.ManualName = true; Store.Save(); Refresh();
             })));
+            if (d.OriginalName != null && d.OriginalName != d.Name)
+                m.Items.Add(Ui.Item("Voltar ao nome original", "voltar", () =>
+                {
+                    d.Name = Store.UniqueName(Path.GetFileNameWithoutExtension(d.OriginalName), Path.GetExtension(d.OriginalName), d.PersonId, d.Category, d);
+                    d.ManualName = true; Store.Save(); Refresh();
+                }));
             m.Items.Add(Ui.Item("Definir vencimento…", "calendario", () => AskDate(d)));
             if (d.Expiry != null)
                 m.Items.Add(Ui.Item(d.Dismissed ? "Voltar a avisar" : "Não avisar mais", d.Dismissed ? "sino" : "sinoOff", () => { d.Dismissed = !d.Dismissed; Store.Save(); Refresh(); }));
@@ -368,7 +375,7 @@ namespace Arca
             var words = nq.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             var hits = Store.Index.Docs.Where(d =>
             {
-                var hay = Classifier.Norm($"{d.Name} {Catalog.Kind(d.Kind).Label} {Store.PersonName(d.PersonId)} {d.Category} {d.Info}");
+                var hay = Classifier.Norm($"{d.Name} {d.OriginalName} {Catalog.Kind(d.Kind).Label} {Store.PersonName(d.PersonId)} {d.Category} {d.Info}");
                 return words.All(w => hay.Contains(w));
             }).OrderBy(d => d.Name).ToList();
             var root = new StackPanel();
@@ -775,6 +782,7 @@ namespace Arca
             var fails = 0;
             foreach (var f in sel)
                 if (f.Person != null && !Store.Index.People.Contains(f.Person)) Store.Index.People.Add(f.Person);
+            var batch = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             await Task.Run(() =>
             {
                 int i = 0;
@@ -787,11 +795,14 @@ namespace Arca
                     {
                         var d = new Doc
                         {
-                            Name = f.Name, Kind = f.Kind, PersonId = f.Person?.Id, Category = f.Category ?? Catalog.Outros, Expiry = f.Expiry,
+                            Name = Store.UniqueName(Path.GetFileNameWithoutExtension(f.Name), Path.GetExtension(f.Name), f.Person?.Id, f.Category ?? Catalog.Outros, null,
+                                batch.Where(x => x.StartsWith((f.Person?.Id ?? "-") + "|" + (f.Category ?? Catalog.Outros) + "|")).Select(x => x.Substring(x.LastIndexOf('|') + 1))),
+                            OriginalName = f.FileName, Kind = f.Kind, PersonId = f.Person?.Id, Category = f.Category ?? Catalog.Outros, Expiry = f.Expiry,
                             ExpiryKind = f.ExpiryKind, Info = f.Info, Hash = f.Hash, FileDate = f.FileDate,
                             Originals = new List<string> { f.Path }.Concat(f.Duplicates).ToList(), OriginalsPending = true
                         };
                         Store.AddFile(f.Path, d);
+                        batch.Add((d.PersonId ?? "-") + "|" + d.Category + "|" + d.Name);
                         docs.Add(d);
                     }
                     catch (Exception ex) { fails++; Log.Write("guardar: " + ex.GetType().Name); }
@@ -821,6 +832,76 @@ namespace Arca
         {
             StartScan(null, files, personId, cat);
             return Task.CompletedTask;
+        }
+
+        // ---------------- nome pelo conteúdo ----------------
+
+        bool _naming;
+
+        /// <summary>Lê os documentos do cofre e dá nome pelo conteúdo. all=false: só os que ainda não passaram por isso.</summary>
+        async Task AutoNameVaultAsync(bool all, bool visible)
+        {
+            if (_naming || !Store.IsOpen) return;
+            _naming = true;
+            var idx = Store.Index;
+            var docs = idx.Docs.Where(d => !d.ManualName && (all || d.OriginalName == null)).ToList();
+            int changed = 0;
+            bool complete = true;
+            TextBlock label = null;
+            if (visible)
+            {
+                label = Ui.Muted("", 12.5);
+                ShowDialog(Ui.T("Lendo os documentos para dar nome…", 13), null, 400, label);
+            }
+            try
+            {
+                int i = 0;
+                foreach (var d in docs)
+                {
+                    i++;
+                    if (!Store.IsOpen || Store.Index != idx) { complete = false; break; }
+                    if (label != null) label.Text = $"{i} de {docs.Count}";
+                    string title = null;
+                    try
+                    {
+                        var tmp = Store.ExtractToTemp(d);
+                        var kind = d.Kind;
+                        var fname = d.OriginalName ?? d.Name;
+                        title = await Task.Run(async () =>
+                        {
+                            var text = await TextReader.ReadAsync(tmp, true);
+                            try { File.Delete(tmp); } catch { }
+                            if (string.IsNullOrWhiteSpace(text)) return null;
+                            if (kind == "outro") return Classifier.Classify(fname, text, "")?.Title;
+                            return Namer.Build(kind, text, fname);
+                        });
+                    }
+                    catch (Exception ex) { Log.Write("nome automático: " + ex.GetType().Name); }
+                    if (!Store.IsOpen || Store.Index != idx) { complete = false; break; }
+                    if (!idx.Docs.Contains(d) || d.ManualName) continue;
+                    d.OriginalName ??= d.Name;
+                    if (title == null) continue;
+                    var nn = Store.UniqueName(title, Path.GetExtension(d.Name).ToLowerInvariant(), d.PersonId, d.Category, d);
+                    if (!string.Equals(nn, d.Name, StringComparison.Ordinal)) { d.Name = nn; changed++; }
+                }
+                if (complete && Store.IsOpen && Store.Index == idx)
+                {
+                    idx.Settings.AutoNamedOld = true;
+                    Store.Save();
+                }
+            }
+            finally
+            {
+                _naming = false;
+                if (visible && Store.IsOpen) CloseDialog();
+            }
+            if (!Store.IsOpen || Store.Index != idx) return;
+            if (!_busy) Refresh();
+            if (changed > 0 && Overlay.Visibility != Visibility.Visible)
+                Info(Ui.Plural(changed, "documento ganhou nome novo", "documentos ganharam nome novo"),
+                    "Os nomes agora dizem o que é cada documento, pelo que está escrito nele. Se algum não ficou bom, clique com o botão direito nele e escolha \"Voltar ao nome original\".");
+            else if (visible)
+                Info("Nomes em dia", "Nenhum documento precisou de nome novo.");
         }
 
         // ---------------- originais no Windows ----------------
@@ -990,6 +1071,13 @@ namespace Arca
             root.Children.Add(Row("sino", "Notificações do Windows", "Avisa quando um documento, boleto ou garantia está vencendo, mesmo com o Arca fechado.", sw));
             root.Children.Add(Row("calendario", "Avisar com antecedência", null,
                 Pick($"{s.AlertDays} dias antes", new[] { 7, 15, 30, 60, 90 }.Select(n => ($"{n} dias antes", (Action)(() => { s.AlertDays = n; Store.Save(); Refresh(); }), n == s.AlertDays)).ToArray())));
+
+            root.Children.Add(Section("Nomes"));
+            var swn = new CheckBox { Style = (Style)FindResource("Switch"), IsChecked = s.AutoName };
+            swn.Checked += (_, __) => { s.AutoName = true; Store.Save(); };
+            swn.Unchecked += (_, __) => { s.AutoName = false; Store.Save(); };
+            root.Children.Add(Row("lapis", "Dar nome pelo conteúdo", "O que é, um detalhe e o período, como \"Seguro da moto – Suhai – 2024\". Nomes que você trocou à mão ficam como estão.", swn));
+            root.Children.Add(Row("notas", "Renomear o cofre agora", null, Ui.Button("Renomear", null, false, (_, __) => _ = AutoNameVaultAsync(true, true))));
 
             root.Children.Add(Section("Segurança"));
             root.Children.Add(Row("cadeado", "Bloquear sozinho", "Sem mexer no PC por esse tempo, o Arca pede o Windows Hello de novo. Também bloqueia junto com o Windows.",
