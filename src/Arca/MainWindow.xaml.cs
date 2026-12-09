@@ -274,9 +274,15 @@ namespace Arca
             int due = idx.Docs.Count(d => Reminders.IsDue(d, idx.Settings.AlertDays));
             NavList.Children.Add(NavItem("sino", "Vencendo", "vencendo", due > 0 ? Ui.Badge(due.ToString(), "#FFB04C") : Count(0)));
 
+            var headG = new Grid { Margin = new Thickness(10, 12, 4, 2) };
+            headG.ColumnDefinitions.Add(new ColumnDefinition());
+            headG.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             var head = Ui.T("Pessoas", 12.5, "#9C9C9C", FontWeights.SemiBold);
-            head.Margin = new Thickness(10, 16, 10, 6);
-            NavList.Children.Add(head);
+            headG.Children.Add(head);
+            var addP = Ui.IconButton("mais", "Nova pessoa", (_, __) => { if (!_busy) NewPerson(); });
+            addP.Width = 26; addP.Height = 26; addP.Cursor = System.Windows.Input.Cursors.Hand;
+            Grid.SetColumn(addP, 1); headG.Children.Add(addP);
+            NavList.Children.Add(headG);
             if (idx.People.Count == 0)
             {
                 var none = Ui.T("Nenhuma ainda", 12, "#8A8A8A"); none.Margin = new Thickness(10, 2, 10, 0);

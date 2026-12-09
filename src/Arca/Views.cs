@@ -240,9 +240,15 @@ namespace Arca
                 : Ui.Plural(idx.Docs.Count(d => only == null ? Store.PersonById(d.PersonId) == null : d.PersonId == personId), "documento", "documentos");
             var c = Ui.Muted(cnt, 12.5); c.Margin = new Thickness(12, 6, 0, 0);
             left.Children.Add(c);
-            root.Children.Add(HeaderRow(left,
-                Ui.Button("Adicionar", "mais", false, (_, __) => PickFiles(only?.Id, null)),
-                Ui.Button("Procurar no PC", "busca", false, (_, __) => Go("vazio"))));
+            if (personId == null)
+                root.Children.Add(HeaderRow(left,
+                    Ui.Button("Nova pessoa", "pessoa", false, (_, __) => NewPerson()),
+                    Ui.Button("Adicionar", "mais", false, (_, __) => PickFiles(null, null)),
+                    Ui.Button("Procurar no PC", "busca", false, (_, __) => Go("vazio"))));
+            else
+                root.Children.Add(HeaderRow(left,
+                    Ui.Button("Adicionar", "mais", false, (_, __) => PickFiles(only?.Id, null)),
+                    Ui.Button("Procurar no PC", "busca", false, (_, __) => Go("vazio"))));
 
             if (personId == "" || (personId != null && only == null))
             {
@@ -290,6 +296,25 @@ namespace Arca
                 foreach (var d in orphans) root.Children.Add(DocRow(d));
             }
             return Page(root);
+        }
+
+        /// <summary>Cria uma pessoa à mão (já com a pasta Pessoais) e abre a página dela.</summary>
+        void NewPerson()
+        {
+            AskText("Nova pessoa", "Nome", "", "Criar", input =>
+            {
+                var name = input.Trim();
+                if (name.Length == 0) return;
+                var ex = Store.Index.People.FirstOrDefault(p => string.Equals(Classifier.Norm(p.Name), Classifier.Norm(name), StringComparison.Ordinal));
+                if (ex != null) { Go("pessoa:" + ex.Id); return; }
+                var p = new Person { Name = name };
+                var key = Classifier.NameKey(name);
+                if (key.Contains(' ')) p.Aliases.Add(key);
+                p.ExtraCategories.Add(Catalog.Pessoais);
+                Store.Index.People.Add(p);
+                Store.Save();
+                Go("pessoa:" + p.Id);
+            });
         }
 
         FrameworkElement FolderCard(Person p, string cat, List<Doc> docs)

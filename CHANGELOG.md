@@ -10,6 +10,7 @@
 - Na revisão do que foi achado, tudo já vem marcado, com um botão para selecionar ou desmarcar tudo. Cada documento mostra o nome real do arquivo e a pasta de onde veio, com um botão para abrir o local no Windows.
 - Depois de guardar, pergunta se exclui os originais do Windows (vão para a Lixeira) ou mantém.
 - Dá nome aos documentos pelo que está escrito neles e pelo nome do arquivo: o que é, o assunto e de onde vem, como "Certificado – Bubble Avançado – NoCode StartUp", "Seguro da moto – Suhai – 2024", "Conta de luz – Enel – Março 2024" ou "Imposto de renda 2024 (ano-base 2023)". Vale para os novos e para os que já estão no cofre. Dá para voltar ao nome original pelo botão direito.
+- Dá para criar uma pessoa à mão: botão "+" ao lado de Pessoas, no menu, ou "Nova pessoa" na tela inicial do cofre.
 - Pastas e pessoas podem ser renomeadas (botão direito ou o lápis ao lado do nome da pasta), e toda pasta pode ter subpastas (botão "Nova subpasta" dentro da pasta).
 - Dá para arrastar um documento e soltar em outra pasta, tanto nas pastas do menu ao lado quanto nos cartões de pasta. Também dá para soltar arquivos do Windows direto numa pasta.
 - O tipo de cada documento (CPF, Certidão, Boleto...) pode ser trocado à mão pelo botão direito, em "Tipo do documento". Dá para criar tipos novos e mudar o nome e a cor de qualquer tipo, escolhendo entre 20 cores.
