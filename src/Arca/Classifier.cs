@@ -1,0 +1,302 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace Arca
+{
+    /// <summary>Reconhece o tipo do documento, de quem ele é, o vencimento e um detalhe útil (endereço, placa).</summary>
+    public static class Classifier
+    {
+        public sealed class Result
+        {
+            public string Kind;
+            public int Score;
+            public string PersonName;   // nome completo achado no texto
+            public DateTime? Expiry;
+            public string ExpiryKind;
+            public string Info;
+            public string Category;
+        }
+
+        sealed class Rule { public string Kind; public (Regex re, int w)[] Text; public (Regex re, int w)[] File; }
+
+        static Regex R(string p) => new(p, RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+        static Rule Mk(string kind, string[] text, string[] file)
+        {
+            (Regex, int) P(string s) { var i = s.LastIndexOf('|'); return (R(s.Substring(0, i)), int.Parse(s.Substring(i + 1))); }
+            return new Rule { Kind = kind, Text = text.Select(P).ToArray(), File = file.Select(P).ToArray() };
+        }
+
+        // padrão: "regex|peso" (o último | separa o peso)
+        static readonly Rule[] Rules =
+        {
+            Mk("rg", new[] { @"registro geral|5", @"carteira de identidade|5", @"seguranca publica|2", @"instituto de identificacao|3", @"identidade nacional|4" },
+                     new[] { @"(^|[^a-z])rg([^a-z]|$)|5", @"identidade|5", @"(^|[^a-z])cin([^a-z]|$)|3" }),
+            Mk("cnh", new[] { @"carteira nacional de habilitacao|6", @"permissao para dirigir|4", @"renach|4", @"cat\.? ?hab|3", @"detran|1" },
+                     new[] { @"(^|[^a-z])cnh([^a-z]|$)|6", @"habilitacao|5" }),
+            Mk("cpf", new[] { @"cadastro de pessoas? fisicas?|5", @"situacao cadastral|3" },
+                     new[] { @"(^|[^a-z])cpf([^a-z]|$)|5" }),
+            Mk("passaporte", new[] { @"passaporte|5", @"passport|4" }, new[] { @"passaporte|6", @"passport|6" }),
+            Mk("certidao", new[] { @"certidao de (nascimento|casamento|obito)|6", @"registro civil das pessoas naturais|4" },
+                     new[] { @"certidao|6", @"nascimento|3", @"casamento|3" }),
+            Mk("titulo", new[] { @"titulo de eleitor|5", @"justica eleitoral|3", @"zona eleitoral|2" }, new[] { @"titulo de eleitor|6", @"e-?titulo|6" }),
+            Mk("diploma", new[] { @"(^|\W)diploma(\W|$)|5", @"historico escolar|5", @"certificado de conclusao|5" }, new[] { @"diploma|6", @"historico escolar|6" }),
+            Mk("comprovante", new[] { @"comprovante de (residencia|endereco)|6", @"conta de (energia|luz|agua|gas)|4", @"energia eletrica|3", @"kwh|2",
+                                      @"unidade consumidora|3", @"(fatura|conta) de agua|4", @"saneamento|2",
+                                      @"(sabesp|cedae|copasa|sanepar|embasa|compesa|caesb|corsan|casan)|3",
+                                      @"(enel|cpfl|cemig|copel|neoenergia|coelba|celesc|equatorial|energisa|elektro|light s\.?a)|3", @"(comgas|naturgy)|3" },
+                     new[] { @"comprovante (de )?(residencia|endereco)|7", @"conta (de )?(luz|agua|energia|gas)|6", @"(enel|sabesp|cpfl|cemig|copel|light)|5" }),
+            Mk("iptu", new[] { @"iptu|5", @"imposto predial|5" }, new[] { @"iptu|7" }),
+            Mk("condominio", new[] { @"condominio|3", @"taxa condominial|4" }, new[] { @"condominio|6" }),
+            Mk("escritura", new[] { @"escritura publica|6", @"escritura de (compra e venda|doacao|inventario)|6", @"tabeliao|3", @"tabeliona|3", @"registro de imoveis|4",
+                                    @"outorgante|3", @"outorgad[oa]|3", @"lavrad[ao]|2", @"matricula (n|no|numero)|2" },
+                     new[] { @"escritura|7", @"matricula|4" }),
+            Mk("contrato", new[] { @"contrato|2", @"contratante|3", @"contratad[ao]|2", @"clausula|2", @"locador|3", @"locatari[oa]|3", @"pelo presente instrumento|4", @"testemunhas|1" },
+                     new[] { @"contrato|6" }),
+            Mk("boleto", new[] { @"\d{5}\.\d{5} ?\d{5}\.\d{6} ?\d{5}\.\d{6} ?\d ?\d{14}|6", @"linha digitavel|3", @"beneficiario|2", @"pagador|2", @"sacado|2",
+                                 @"nosso numero|3", @"ficha de compensacao|3", @"local de pagamento|2", @"boleto|2" },
+                     new[] { @"boleto|7", @"fatura|3", @"(^|[^a-z])2a via|3" }),
+            Mk("ipva", new[] { @"ipva|5", @"licenciamento anual|3", @"(^|\W)dpvat|2" }, new[] { @"ipva|7", @"licenciamento|6" }),
+            Mk("crlv", new[] { @"certificado de registro e licenciamento|6", @"(^|\W)crlv|5", @"(^|\W)crv(\W|$)|3", @"renavam|2", @"chassi|2" },
+                     new[] { @"crlv|7", @"(^|[^a-z])crv([^a-z]|$)|6", @"documento do (carro|veiculo|moto)|6" }),
+            Mk("notafiscal", new[] { @"danfe|5", @"nota fiscal|4", @"(^|\W)nfc?-?e(\W|$)|3", @"chave de acesso|3", @"documento auxiliar da nota|5" },
+                     new[] { @"nota fiscal|7", @"danfe|7", @"(^|[^a-z])nfc?-?e([^a-z]|$)|6", @"(^|[^a-z])nf[ _-]|5" }),
+            Mk("garantia", new[] { @"certificado de garantia|6", @"termo de garantia|6", @"garantia estendida|5", @"prazo de garantia|3" }, new[] { @"garantia|7" }),
+            Mk("apolice", new[] { @"apolice|5", @"seguradora|3", @"segurado|2", @"vigencia|2", @"sinistro|1" }, new[] { @"apolice|7", @"seguro|6" }),
+            Mk("saude", new[] { @"laudo|3", @"resultado de exame|4", @"(^|\W)exames?(\W|$)|2", @"receituario|4", @"receita medica|4", @"prescricao|3", @"(^|\W)crm(\W|$)|2",
+                                @"paciente|2", @"carteira de vacinacao|5", @"vacina|3", @"plano de saude|3", @"(unimed|amil|hapvida|notredame|sulamerica saude|bradesco saude)|3", @"atestado|3" },
+                     new[] { @"exame|6", @"laudo|6", @"receita|5", @"vacina|6", @"atestado|6", @"unimed|5", @"plano de saude|6" }),
+            Mk("trabalho", new[] { @"holerite|5", @"contracheque|5", @"demonstrativo de pagamento|5", @"carteira de trabalho|5", @"(^|\W)ctps(\W|$)|5", @"(^|\W)fgts|3", @"termo de rescisao|5" },
+                     new[] { @"holerite|7", @"contracheque|7", @"ctps|7", @"fgts|6", @"rescisao|6" }),
+            Mk("imposto", new[] { @"declaracao de ajuste anual|6", @"imposto (sobre a|de) renda|4", @"recibo de entrega|2", @"receita federal|2", @"(^|\W)darf(\W|$)|4" },
+                     new[] { @"irpf|7", @"imposto de renda|7", @"darf|6", @"declaracao ir|6" }),
+        };
+
+        public static string Norm(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return "";
+            var d = s.ToLowerInvariant().Normalize(NormalizationForm.FormD);
+            var sb = new StringBuilder(d.Length);
+            foreach (var c in d)
+            {
+                var cat = CharUnicodeInfo.GetUnicodeCategory(c);
+                if (cat == UnicodeCategory.NonSpacingMark) continue;
+                sb.Append(c == 'º' || c == '°' ? 'o' : c);
+            }
+            return Regex.Replace(sb.ToString(), @"[ \t\r\f\v]+", " ");
+        }
+
+        /// <summary>O documento é de um tipo que vale guardar? (Pontuação mínima atingida.)</summary>
+        public static Result Classify(string fileName, string text, string fullPath)
+        {
+            var nf = Norm(System.IO.Path.GetFileNameWithoutExtension(fileName)).Replace('_', ' ');
+            var nt = Norm(text ?? "");
+            if (nt.Length > 12000) nt = nt.Substring(0, 12000);
+
+            var scores = new Dictionary<string, int>();
+            foreach (var r in Rules)
+            {
+                int s = 0;
+                foreach (var (re, w) in r.Text) if (re.IsMatch(nt)) s += w;
+                foreach (var (re, w) in r.File) if (re.IsMatch(nf)) { s += w; break; }
+                if (s > 0) scores[r.Kind] = s;
+            }
+            if (scores.Count == 0) return null;
+
+            int Sc(string k) => scores.TryGetValue(k, out var v) ? v : 0;
+            var best = scores.OrderByDescending(kv => kv.Value).First();
+            string kind = best.Key;
+            // tipos específicos ganham do genérico quando aparecem com força
+            if (kind == "boleto" || kind == "comprovante")
+            {
+                if (Sc("iptu") >= 5) kind = "iptu";
+                else if (Sc("ipva") >= 5) kind = "ipva";
+                else if (Sc("condominio") >= 4) kind = "condominio";
+                else if (Sc("comprovante") >= 5) kind = "comprovante";
+            }
+            if (kind == "contrato" && Sc("escritura") >= 6) kind = "escritura";
+            if (kind == "contrato" && Sc("apolice") >= 5) kind = "apolice";
+            if (kind == "rg" && Sc("cnh") >= 6) kind = "cnh";
+            if (kind == "notafiscal" && Sc("garantia") >= 6) kind = "garantia";
+            int score = Sc(kind);
+            if (score < 5) return null;
+
+            var res = new Result { Kind = kind, Score = score, Category = Catalog.Kind(kind).Category };
+            res.Category = RefineCategory(kind, nt + " " + nf, res.Category);
+            FindExpiry(kind, nt, res);
+            res.Info = FindInfo(kind, text ?? "");
+            res.PersonName = FindName(text ?? "", kind);
+            return res;
+        }
+
+        static string RefineCategory(string kind, string t, string cat)
+        {
+            if (kind == "contrato" || kind == "apolice")
+            {
+                if (Regex.IsMatch(t, @"locacao|aluguel|imovel|residencial|financiamento imobiliario|condominio")) return Catalog.Casa;
+                if (Regex.IsMatch(t, @"veiculo|automovel|seguro auto|(^|\W)auto(\W|$)|motocicleta")) return Catalog.Carro;
+                if (Regex.IsMatch(t, @"plano de saude|odontolog")) return Catalog.Saude;
+            }
+            if (kind == "boleto")
+            {
+                if (Regex.IsMatch(t, @"unimed|plano de saude|hapvida|amil")) return Catalog.Saude;
+            }
+            return cat;
+        }
+
+        static readonly Regex DateRe = R(@"(\d{2})[/.\-](\d{2})[/.\-](\d{4})");
+
+        static DateTime? ParseDate(Match m)
+        {
+            if (!int.TryParse(m.Groups[1].Value, out var d) || !int.TryParse(m.Groups[2].Value, out var mo) || !int.TryParse(m.Groups[3].Value, out var y)) return null;
+            if (y < 1990 || y > 2100 || mo < 1 || mo > 12 || d < 1 || d > DateTime.DaysInMonth(y, mo)) return null;
+            return new DateTime(y, mo, d);
+        }
+
+        /// <summary>Datas que aparecem logo depois de uma palavra-chave.</summary>
+        static List<DateTime> DatesAfter(string t, string keyword, int window = 70)
+        {
+            var list = new List<DateTime>();
+            foreach (Match k in Regex.Matches(t, keyword))
+            {
+                var seg = t.Substring(k.Index, Math.Min(window, t.Length - k.Index));
+                foreach (Match m in DateRe.Matches(seg)) { var dt = ParseDate(m); if (dt != null) list.Add(dt.Value); }
+            }
+            return list;
+        }
+
+        static void FindExpiry(string kind, string t, Result r)
+        {
+            List<DateTime> ds;
+            switch (kind)
+            {
+                case "cnh": case "rg": case "passaporte":
+                    ds = DatesAfter(t, @"validade|valido ate|date of expiry|expiracao");
+                    if (ds.Count > 0) { r.Expiry = ds.Max(); r.ExpiryKind = "vence"; }
+                    break;
+                case "boleto": case "iptu": case "condominio": case "ipva": case "comprovante":
+                    ds = DatesAfter(t, @"vencimento|(^|\W)venc\.?(\W)|pagavel ate|data limite", 50);
+                    if (ds.Count > 0) { r.Expiry = ds.First(); r.ExpiryKind = "vence"; }
+                    break;
+                case "apolice": case "contrato":
+                    ds = DatesAfter(t, @"vigencia|termino|valido ate|fim d[ao]", 90);
+                    if (ds.Count > 0) { r.Expiry = ds.Max(); r.ExpiryKind = "vence"; }
+                    break;
+                case "garantia":
+                    ds = DatesAfter(t, @"garantia ate|valida ate|validade|termino", 60);
+                    if (ds.Count > 0) { r.Expiry = ds.Max(); r.ExpiryKind = "garantia"; }
+                    break;
+                case "notafiscal":
+                    ds = DatesAfter(t, @"emissao|data de emissao|dt\. ?emissao", 50);
+                    if (ds.Count > 0) { r.Expiry = ds.First().AddYears(1); r.ExpiryKind = "garantia"; }
+                    break;
+            }
+        }
+
+        static readonly Regex AddressRe = new(@"(?i)\b((?:rua|r\.|avenida|av\.|alameda|al\.|travessa|tv\.|estrada|rodovia|praça|praca)\s+[A-Za-zÀ-ÿ0-9'. ]{3,45}?)\s*,?\s*(?:n[º°o.]*\s*)?(\d{1,5})\b", RegexOptions.Compiled);
+        static readonly Regex PlateRe = new(@"\b([A-Z]{3})-?(\d[A-Z0-9]\d{2})\b", RegexOptions.Compiled);
+
+        static string FindInfo(string kind, string text)
+        {
+            if (kind is "escritura" or "comprovante" or "iptu" or "condominio" or "contrato" or "apolice")
+            {
+                var m = AddressRe.Match(text);
+                if (m.Success)
+                {
+                    var street = Regex.Replace(m.Groups[1].Value, @"\s+", " ").Trim();
+                    street = TitleIfUpper(street);
+                    return "endereço: " + street + ", " + m.Groups[2].Value;
+                }
+            }
+            if (kind is "crlv" or "ipva")
+            {
+                var m = PlateRe.Match(text);
+                if (m.Success) return "placa " + m.Groups[1].Value + m.Groups[2].Value;
+            }
+            return null;
+        }
+
+        // ---------------- nomes de pessoas ----------------
+
+        static readonly Regex NameLabelRe = new(
+            @"(?im)(?:^|[\s:])(nome(?: civil| do titular| completo| do segurado| do paciente)?|titular|pagador|sacado|cliente|destinat[aá]rio|contratante|locat[aá]ri[oa]|outorgante|segurad[oa]|propriet[aá]ri[oa]|paciente|declarante|funcion[aá]ri[oa]|empregad[oa]|portador|comprador|adquirente)(?![A-Za-zÀ-ÿ])\s*[:\-–]?\s*(?:\r?\n\s*)?([A-Za-zÀ-ÿ'´ ]{5,70})",
+            RegexOptions.Compiled);
+
+        static readonly HashSet<string> Stop = new(StringComparer.Ordinal)
+        {
+            "cpf","rg","cnpj","data","endereco","rua","avenida","documento","nascimento","numero","valor","cidade","estado","uf","cep","sexo","nacionalidade",
+            "filiacao","assinatura","local","emissao","validade","categoria","registro","identidade","telefone","email","bairro","municipio","codigo","pagamento",
+            "vencimento","nosso","agencia","conta","referencia","total","pai","mae","doc","orgao","emissor","observacoes","naturalidade","profissao","estado civil"
+        };
+
+        static readonly Regex Company = R(@"(^|\s)(ltda|s/?a|eireli|me|epp|banco|prefeitura|municipio|energia|saneamento|companhia|cia|servicos|comercio|seguros?|seguradora|distribuidora|condominio|governo|secretaria|departamento|detran|receita|federal|ministerio|hospital|clinica|laboratorio|unimed|associacao|instituto|tabeliao|cartorio|fundacao|universidade|escola|colegio|telecom|telefonica|claro|vivo|oi|tim|net|internet|loja|magazine|ponto|americanas|mercado|caixa|itau|bradesco|santander|nubank|inter|sicredi|sicoob)(\s|$)");
+
+        static readonly HashSet<string> Particles = new() { "da", "de", "do", "das", "dos", "e" };
+
+        public static string FindName(string text, string kind)
+        {
+            foreach (Match m in NameLabelRe.Matches(text))
+            {
+                var label = Norm(m.Groups[1].Value);
+                if (kind == "boleto" && label != "pagador" && label != "sacado" && label != "nome" && label != "cliente") continue;
+                var raw = m.Groups[2].Value;
+                var words = new List<string>();
+                foreach (var w0 in Regex.Split(raw.Trim(), @"\s+"))
+                {
+                    var w = w0.Trim('\'', '´');
+                    var nw = Norm(w);
+                    if (nw.Length == 0) continue;
+                    if (Stop.Contains(nw)) break;
+                    words.Add(w);
+                    if (words.Count >= 7) break;
+                }
+                while (words.Count > 0 && Particles.Contains(Norm(words[^1]))) words.RemoveAt(words.Count - 1);
+                var real = words.Count(w => !Particles.Contains(Norm(w)) && w.Length >= 2);
+                if (real < 2) continue;
+                var name = string.Join(" ", words);
+                if (Company.IsMatch(Norm(name))) continue;
+                if (name.Length > 60) continue;
+                return TitleIfUpper(name);
+            }
+            return null;
+        }
+
+        public static string TitleIfUpper(string s)
+        {
+            if (s.Any(char.IsLower)) return s;
+            var ti = new CultureInfo("pt-BR").TextInfo;
+            var parts = s.ToLower(new CultureInfo("pt-BR")).Split(' ');
+            for (int i = 0; i < parts.Length; i++)
+                if (!(i > 0 && Particles.Contains(Norm(parts[i])))) parts[i] = ti.ToTitleCase(parts[i]);
+            return string.Join(" ", parts);
+        }
+
+        /// <summary>Chave para comparar nomes: primeiro e último nome, sem acento.</summary>
+        public static string NameKey(string full)
+        {
+            var p = Norm(full).Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(w => !Particles.Contains(w)).ToList();
+            if (p.Count == 0) return "";
+            return p.Count == 1 ? p[0] : p[0] + " " + p[^1];
+        }
+
+        static readonly Dictionary<string, string> Relations = new()
+        {
+            ["pai"] = "Pai", ["papai"] = "Pai", ["mae"] = "Mãe", ["mamae"] = "Mãe", ["esposa"] = "Esposa", ["marido"] = "Marido",
+            ["filho"] = "Filho", ["filha"] = "Filha", ["avo"] = "Avó", ["vovo"] = "Vovó", ["vo"] = "Vó", ["irmao"] = "Irmão", ["irma"] = "Irmã",
+            ["sogro"] = "Sogro", ["sogra"] = "Sogra", ["namorada"] = "Namorada", ["namorado"] = "Namorado", ["tio"] = "Tio", ["tia"] = "Tia",
+        };
+
+        /// <summary>Parentesco escrito no caminho ou no nome do arquivo ("Documentos\Pai\...", "cnh-mae.pdf").</summary>
+        public static string RelationFromPath(string path, string root)
+        {
+            var rel = path.StartsWith(root, StringComparison.OrdinalIgnoreCase) ? path.Substring(root.Length) : path;
+            foreach (var seg in Regex.Split(Norm(rel), @"[\\/ _\-.()]+"))
+                if (Relations.TryGetValue(seg, out var name)) return name;
+            return null;
+        }
+    }
+}
