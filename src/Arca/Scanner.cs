@@ -297,7 +297,6 @@ namespace Arca
                 if (Store.Index.Docs.Any(d => d.PersonId == f.Person.Id && d.Category == Catalog.CarroAntigo)) f.Category = Catalog.CarroAntigo;
 
             // sem dono: fica desmarcado até escolher a pasta
-            foreach (var f in found.Where(f => f.Person == null)) f.Selected = false;
         }
     }
 }

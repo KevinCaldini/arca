@@ -696,6 +696,8 @@ namespace Arca
 
         // ---------------- resultados ----------------
 
+        readonly List<(Found, CheckBox)> _foundChecks = new();
+
         void ShowResults(List<Found> list)
         {
             _busy = true;
@@ -724,7 +726,15 @@ namespace Arca
             root.Children.Add(subt);
 
             var footerCount = Ui.Muted("", 12.5);
-            void UpdateCount() => footerCount.Text = $"{list.Count(f => f.Selected)} de {list.Count} selecionados";
+            footerCount.VerticalAlignment = VerticalAlignment.Center;
+            _foundChecks.Clear();
+            Button toggle = null;
+            void UpdateCount()
+            {
+                int n = list.Count(f => f.Selected);
+                footerCount.Text = $"{n} de {list.Count} selecionados";
+                if (toggle != null) toggle.Content = n == list.Count ? "Desmarcar tudo" : "Selecionar tudo";
+            }
 
             var me = Store.Index.People.FirstOrDefault(p => p.IsMe);
             var groups = list.GroupBy(f => (f.Person, f.Category))
@@ -758,7 +768,18 @@ namespace Arca
             var fg = new Grid();
             fg.ColumnDefinitions.Add(new ColumnDefinition());
             fg.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            fg.Children.Add(footerCount);
+            var left = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            toggle = Ui.Button("Desmarcar tudo", null, false, (_, __) =>
+            {
+                bool all = list.All(f => f.Selected);
+                foreach (var (f, c) in _foundChecks) { f.Selected = !all; c.IsChecked = !all; }
+                UpdateCount();
+            });
+            toggle.MinWidth = 130;
+            left.Children.Add(toggle);
+            footerCount.Margin = new Thickness(14, 0, 0, 0);
+            left.Children.Add(footerCount);
+            fg.Children.Add(left);
             var fb = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             fb.Children.Add(Ui.Button("Ignorar todos", null, false, (_, __) => { _busy = false; Go(Store.Index.Docs.Count == 0 ? "vazio" : "tudo"); }));
             var save = Ui.Button("Guardar no cofre", null, true, async (_, __) => await ImportAsync(list));
@@ -844,6 +865,7 @@ namespace Arca
             rightSp.Children.Add(dest);
             Grid.SetColumn(rightSp, 3); g.Children.Add(rightSp);
 
+            _foundChecks.Add((f, cb));
             cb.Checked += (_, __) => { f.Selected = true; changed(); };
             cb.Unchecked += (_, __) => { f.Selected = false; changed(); };
             var card = new Button { Content = g, Style = (Style)FindResource("CardBtn"), Margin = new Thickness(0, 0, 0, 5), Padding = new Thickness(12, 9, 10, 9) };
