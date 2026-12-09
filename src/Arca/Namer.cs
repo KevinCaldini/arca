@@ -237,6 +237,21 @@ namespace Arca
                     return Join(t, d?.Year.ToString());
                 }
 
+                case "curso":
+                {
+                    var c = Regex.Match(text, @"(?i)(?:curso(?: livre)?(?: de| em)?|treinamento(?: de| em)?|workshop(?: de)?|forma[çc][ãa]o(?: em)?)\s*[:\-–""“]?\s*([A-Za-zÀ-ÿ0-9&+#' ]{3,50}?)\s*[""”]?(?:[,.\n]|,? com carga| com dura| realizado| ministrado| promovido| oferecido| no per| de \d| em \d)");
+                    string nome = null;
+                    if (c.Success)
+                    {
+                        nome = c.Groups[1].Value.Trim();
+                        if (Regex.IsMatch(Classifier.Norm(nome), @"^(de|do|da|em|com|e|o|a|no|na)$|carga horaria")) nome = null;
+                        else nome = Classifier.TitleIfUpper(nome);
+                    }
+                    var y = DateAfter(nt, @"conclusao|concluido em|realizado|emitido em|emissao|data", 50)?.Year ?? SignYear(nt);
+                    if (nome == null) return null;   // mantém o nome do arquivo, que costuma dizer o curso
+                    return Join("Certificado", nome, y?.ToString());
+                }
+
                 case "diploma":
                 {
                     var t = First(all, (@"historico escolar", "Histórico escolar"), (@"certificado de conclusao", "Certificado de conclusão")) ?? "Diploma";

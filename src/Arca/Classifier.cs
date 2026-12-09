@@ -61,7 +61,10 @@ namespace Arca
                      new[] { @"carteir(a|inha) de estudante|7", @"carteira estudantil|7" }),
             Mk("docpessoal", new[] { @"documento de identificacao|3", @"carteira de identidade|2", @"documento oficial|2", @"identificacao civil|3", @"carteira funcional|5", @"carteira de identidade militar|5", @"identidade funcional|5" },
                      new[] { @"(^|[^a-z])documentos? (pessoa(l|is)|de identificacao)|6", @"(^|[^a-z])(meus )?documentos? (do|da|de) [a-z]+|4", @"carteira funcional|6", @"carteirinha|5" }),
-            Mk("diploma", new[] { @"(^|\W)diploma(\W|$)|5", @"historico escolar|5", @"certificado de conclusao|5" }, new[] { @"diploma|6", @"historico escolar|6" }),
+            Mk("diploma", new[] { @"(^|\W)diploma(\W|$)|5", @"historico escolar[\s\S]{0,400}(disciplina|componente curricular|media final|frequencia)|5", @"conferido o grau|4", @"colacao de grau|4", @"ensino (medio|fundamental)|2", @"bacharel|2", @"graduacao em|2" },
+                     new[] { @"diploma|6", @"historico escolar|6" }),
+            Mk("curso", new[] { @"certificamos que|6", @"certifica(-se)? que|4", @"carga horaria|4", @"concluiu (o|com exito|com aproveitamento)|3", @"participou (do|da)|3", @"(^|\W)curso(\W|$)|2", @"workshop|2", @"treinamento|2", @"(\d+) ?(h|horas)(\W|$)|1", @"certificado de conclusao|3", @"certificado de participacao|5" },
+                     new[] { @"certificado|5", @"(^|[^a-z])curso([^a-z]|$)|4", @"certificate|5" }),
             Mk("comprovante", new[] { @"comprovante de (residencia|endereco)|6", @"conta de (energia|luz|agua|gas)|4", @"energia eletrica|3", @"kwh|2",
                                       @"unidade consumidora|3", @"(fatura|conta) de agua|4", @"saneamento|2",
                                       @"(sabesp|cedae|copasa|sanepar|embasa|compesa|caesb|corsan|casan)|3",
@@ -138,6 +141,8 @@ namespace Arca
             if (kind == "contrato" && Sc("escritura") >= 6) kind = "escritura";
             if (kind == "contrato" && Sc("apolice") >= 5) kind = "apolice";
             if (kind == "rg" && Sc("cnh") >= 6) kind = "cnh";
+            if (kind == "curso" && Sc("reservista") >= 6) kind = "reservista";
+            if (kind == "diploma" && Sc("curso") >= Sc("diploma") - 1 && Sc("curso") >= 8) kind = "curso";
             if (kind == "notafiscal" && Sc("garantia") >= 6) kind = "garantia";
             int score = Sc(kind);
             if (score < 5) return null;

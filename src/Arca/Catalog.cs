@@ -53,6 +53,7 @@ namespace Arca
             new() { Key = "estrangeiro", Label = "RNM / RNE", Glyph = "id", Color = "#4CC2FF", Category = Pessoais },
             new() { Key = "estudante", Label = "Carteira de estudante", Glyph = "id", Color = "#F2C94C", Category = Pessoais },
             new() { Key = "docpessoal", Label = "Documento pessoal", Glyph = "id", Color = "#4CC2FF", Category = Pessoais },
+            new() { Key = "curso", Label = "Certificado de curso", Glyph = "livro", Color = "#F2C94C", Category = Educacao },
             new() { Key = "diploma", Label = "Diploma", Glyph = "escritura", Color = "#F2C94C", Category = Pessoais },
             new() { Key = "comprovante", Label = "Comprovante de residência", Glyph = "casa", Color = "#6CCB5F", Category = Casa, Bill = true },
             new() { Key = "iptu", Label = "IPTU", Glyph = "boleto", Color = "#FFB04C", Category = Casa, Bill = true },

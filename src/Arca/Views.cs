@@ -786,13 +786,19 @@ namespace Arca
             mid.Children.Add(Ui.T(f.Name, 13));
             var sub = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 0) };
             sub.Children.Add(Ui.T(k.Label, 11.5, k.Color, FontWeights.SemiBold));
-            sub.Children.Add(Ui.Dot());
-            sub.Children.Add(Ui.Muted(WhereText(f), 11.5));
             string extra = f.Expiry != null
                 ? (f.ExpiryKind == "garantia" ? "garantia até " : "vence em ") + f.Expiry.Value.ToString("dd/MM/yyyy")
                 : f.Info ?? (f.PersonName != null ? "nome no documento: " + f.PersonName : null);
             if (extra != null) { sub.Children.Add(Ui.Dot()); sub.Children.Add(Ui.Muted(extra, 11.5)); }
             mid.Children.Add(sub);
+            // de onde veio: pasta onde está + nome real do arquivo
+            var src = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 3, 0, 0) };
+            src.Children.Add(Ui.Glyph("pasta", "#8A8A8A", 11));
+            var folder = System.IO.Path.GetFileName(System.IO.Path.GetDirectoryName(f.Path) ?? "") ?? "";
+            var srcT = Ui.Muted((folder.Length > 0 ? folder + " › " : "") + (f.FileName ?? System.IO.Path.GetFileName(f.Path)), 11.5);
+            srcT.Margin = new Thickness(6, 0, 0, 0);
+            src.Children.Add(srcT);
+            mid.Children.Add(src);
             Grid.SetColumn(mid, 2); g.Children.Add(mid);
 
             var destText = Ui.T(Dest(f), 12, "#E6E6E6");
@@ -827,7 +833,16 @@ namespace Arca
                 })));
                 m.PlacementTarget = dest; m.Placement = PlacementMode.Bottom; m.IsOpen = true;
             };
-            Grid.SetColumn(dest, 3); g.Children.Add(dest);
+            var showB = Ui.IconButton("abrir", "Mostrar na pasta do Windows", (_, e) =>
+            {
+                try { Process.Start(new ProcessStartInfo("explorer.exe", "/select,\"" + f.Path + "\"") { UseShellExecute = true }); } catch { }
+                e.Handled = true;
+            });
+            showB.Margin = new Thickness(0, 0, 6, 0); showB.VerticalAlignment = VerticalAlignment.Center;
+            var rightSp = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            rightSp.Children.Add(showB);
+            rightSp.Children.Add(dest);
+            Grid.SetColumn(rightSp, 3); g.Children.Add(rightSp);
 
             cb.Checked += (_, __) => { f.Selected = true; changed(); };
             cb.Unchecked += (_, __) => { f.Selected = false; changed(); };

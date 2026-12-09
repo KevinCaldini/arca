@@ -3,9 +3,10 @@
 ## 1.0.0
 - Primeira versão do Arca: um cofre de documentos para o Windows.
 - Abre com o Windows Hello (PIN, digital ou rosto), a mesma janela de segurança do Windows. Sem senha nova.
-- Procura no PC documentos pessoais (RG, CNH, CPF, certidões, título de eleitor, reservista, cartão do SUS, PIS, carteira profissional, RNM, carteira de estudante), comprovantes de residência, boletos, IPTU, IPVA, notas fiscais, garantias, contratos, escrituras, seguros, exames e holerites. Lê PDF, Word e fotos (com o reconhecimento de texto do próprio Windows).
+- Procura no PC documentos pessoais (RG, CNH, CPF, certidões, título de eleitor, reservista, cartão do SUS, PIS, carteira profissional, RNM, carteira de estudante), certificados de cursos, comprovantes de residência, boletos, IPTU, IPVA, notas fiscais, garantias, contratos, escrituras, seguros, exames e holerites. Lê PDF, Word e fotos (com o reconhecimento de texto do próprio Windows).
 - Separa sozinho por pessoa (pelo nome escrito no documento ou por pastas como "Pai" e "Mãe") e pelo assunto: Pessoais, Casa, Veículos, Contas, Seguros, Garantias, Contratos, Saúde, Educação, Viagens e Trabalho e impostos. Um seguro de moto vai para Veículos, um contrato de aluguel vai para Casa.
 - Avisa o que está vencendo: documentos, boletos, seguros e garantias, com notificação do Windows mesmo com o app fechado.
+- Na revisão do que foi achado, cada documento mostra o nome real do arquivo e a pasta de onde veio, com um botão para abrir o local no Windows.
 - Depois de guardar, pergunta se exclui os originais do Windows (vão para a Lixeira) ou mantém.
 - Dá nome aos documentos pelo que está escrito neles: o que é, um detalhe e o período, como "Seguro da moto – Suhai – 2024", "Conta de luz – Enel – Março 2024" ou "Imposto de renda 2024 (ano-base 2023)". Vale para os novos e para os que já estão no cofre. Dá para voltar ao nome original pelo botão direito.
 - Pastas e pessoas podem ser renomeadas (botão direito ou o lápis ao lado do nome da pasta), e toda pasta pode ter subpastas (botão "Nova subpasta" dentro da pasta).
