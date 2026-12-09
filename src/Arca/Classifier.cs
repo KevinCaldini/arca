@@ -135,19 +135,35 @@ namespace Arca
             return res;
         }
 
+        // assunto do documento: decide a pasta de contratos, seguros, boletos, notas e garantias
+        static readonly (string cat, (Regex re, int w)[] rules)[] Subjects =
+        {
+            (Catalog.Carro, new[] { (R(@"chassi"), 3), (R(@"renavam"), 3), (R(@"motocicleta|(^|\W)motos?(\W|$)|motoneta|scooter"), 3), (R(@"automovel|automoveis"), 3),
+                (R(@"veiculos?(\W|$)"), 2), (R(@"(^|\W)carros?(\W|$)"), 2), (R(@"condutor"), 2), (R(@"(^|\W)fipe(\W|$)"), 2), (R(@"seguro auto|auto ?seguro"), 3),
+                (R(@"cilindrada|ano/modelo|ano modelo|marca/modelo"), 2), (R(@"(^|\W)placa(\W|$)"), 2), (R(@"honda|yamaha|suzuki|kawasaki|harley|chevrolet|volkswagen|fiat|toyota|hyundai|renault|jeep"), 1),
+                (R(@"licenciamento|detran|ipva"), 2) }),
+            (Catalog.Casa, new[] { (R(@"seguro residencial|residencial (compreensivo|plus)|apolice residencial"), 4), (R(@"imovel|imoveis"), 2), (R(@"aluguel|locacao|locador|locatari"), 3),
+                (R(@"condominio"), 2), (R(@"financiamento imobiliario|credito imobiliario"), 4), (R(@"iptu"), 3), (R(@"matricula do imovel|registro de imoveis"), 3) }),
+            (Catalog.Saude, new[] { (R(@"plano de saude|seguro saude|odontolog"), 3), (R(@"unimed|amil|hapvida|notredame|sulamerica saude|bradesco saude|porto saude"), 3),
+                (R(@"hospital|clinica|laboratorio"), 1), (R(@"medic[oa]|paciente"), 1) }),
+            (Catalog.Trabalho, new[] { (R(@"contrato de trabalho|contrato de experiencia|(^|\W)clt(\W|$)|ctps"), 3), (R(@"empregador|empregad[oa]|salario"), 2) }),
+            (Catalog.Educacao, new[] { (R(@"escola|colegio|faculdade|universidade"), 2), (R(@"mensalidade|matricula escolar|ano letivo|semestre letivo"), 3), (R(@"(^|\W)curso(\W|$)"), 1) }),
+            (Catalog.Viagens, new[] { (R(@"passagem aerea|cartao de embarque|bilhete aereo|localizador"), 3), (R(@"(^|\W)voo(\W|$)|hotel|hospedagem|reserva"), 2), (R(@"seguro viagem"), 4) }),
+        };
+
         static string RefineCategory(string kind, string t, string cat)
         {
-            if (kind == "contrato" || kind == "apolice")
+            if (!(kind is "contrato" or "apolice" or "boleto" or "garantia" or "notafiscal")) return cat;
+            string best = null; int bestScore = 0;
+            foreach (var (c, rules) in Subjects)
             {
-                if (Regex.IsMatch(t, @"locacao|aluguel|imovel|residencial|financiamento imobiliario|condominio")) return Catalog.Casa;
-                if (Regex.IsMatch(t, @"veiculo|automovel|seguro auto|(^|\W)auto(\W|$)|motocicleta")) return Catalog.Carro;
-                if (Regex.IsMatch(t, @"plano de saude|odontolog")) return Catalog.Saude;
+                int sc = 0;
+                foreach (var (re, w) in rules) if (re.IsMatch(t)) sc += w;
+                if (sc > bestScore) { bestScore = sc; best = c; }
             }
-            if (kind == "boleto")
-            {
-                if (Regex.IsMatch(t, @"unimed|plano de saude|hapvida|amil")) return Catalog.Saude;
-            }
-            return cat;
+            // nota fiscal e garantia só mudam de pasta com assunto bem claro (moto, carro...)
+            int need = kind is "notafiscal" or "garantia" ? 5 : 3;
+            return bestScore >= need ? best : cat;
         }
 
         static readonly Regex DateRe = R(@"(\d{2})[/.\-](\d{2})[/.\-](\d{4})");

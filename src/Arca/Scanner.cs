@@ -291,6 +291,10 @@ namespace Arca
                     p.Name = Classifier.TitleIfUpper(string.Join(" ", parts).ToUpperInvariant());
                 }
 
+            // quem já tem a pasta antiga "Carro" continua usando ela
+            foreach (var f in found.Where(f => f.Person != null && f.Category == Catalog.Carro))
+                if (Store.Index.Docs.Any(d => d.PersonId == f.Person.Id && d.Category == Catalog.CarroAntigo)) f.Category = Catalog.CarroAntigo;
+
             // sem dono: fica desmarcado até escolher a pasta
             foreach (var f in found.Where(f => f.Person == null)) f.Selected = false;
         }

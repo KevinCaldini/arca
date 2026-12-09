@@ -16,7 +16,7 @@ namespace Arca
 
         public sealed class CategoryInfo { public string Name, Glyph, Color; }
 
-        public const string Pessoais = "Pessoais", Casa = "Casa", Carro = "Carro", Contas = "Contas",
+        public const string Pessoais = "Pessoais", Casa = "Casa", Carro = "Veículos", CarroAntigo = "Carro", Seguros = "Seguros", Educacao = "Educação", Viagens = "Viagens", Contas = "Contas",
             Garantias = "Garantias", Contratos = "Contratos", Saude = "Saúde", Trabalho = "Trabalho e impostos", Outros = "Outros";
 
         public static readonly List<CategoryInfo> Categories = new()
@@ -24,6 +24,10 @@ namespace Arca
             new() { Name = Pessoais, Glyph = "id", Color = "#4CC2FF" },
             new() { Name = Casa, Glyph = "casa", Color = "#6CCB5F" },
             new() { Name = Carro, Glyph = "carro", Color = "#60A5FA" },
+            new() { Name = CarroAntigo, Glyph = "carro", Color = "#60A5FA" },
+            new() { Name = Seguros, Glyph = "garantia", Color = "#FF8FB1" },
+            new() { Name = Educacao, Glyph = "livro", Color = "#F2C94C" },
+            new() { Name = Viagens, Glyph = "aviao", Color = "#4CC2FF" },
             new() { Name = Contas, Glyph = "boleto", Color = "#FFB04C" },
             new() { Name = Garantias, Glyph = "garantia", Color = "#FF8FB1" },
             new() { Name = Contratos, Glyph = "contrato", Color = "#C9A0FF" },
@@ -48,10 +52,10 @@ namespace Arca
             new() { Key = "contrato", Label = "Contrato", Glyph = "contrato", Color = "#C9A0FF", Category = Contratos },
             new() { Key = "boleto", Label = "Boleto", Glyph = "boleto", Color = "#FFB04C", Category = Contas, Bill = true },
             new() { Key = "ipva", Label = "IPVA", Glyph = "boleto", Color = "#FFB04C", Category = Carro, Bill = true },
-            new() { Key = "crlv", Label = "Documento do carro", Glyph = "carro", Color = "#60A5FA", Category = Carro },
+            new() { Key = "crlv", Label = "Documento do veículo", Glyph = "carro", Color = "#60A5FA", Category = Carro },
             new() { Key = "notafiscal", Label = "Nota fiscal", Glyph = "nota", Color = "#2DD4BF", Category = Garantias },
             new() { Key = "garantia", Label = "Garantia", Glyph = "garantia", Color = "#FF8FB1", Category = Garantias },
-            new() { Key = "apolice", Label = "Seguro", Glyph = "garantia", Color = "#FF8FB1", Category = Contratos },
+            new() { Key = "apolice", Label = "Seguro", Glyph = "garantia", Color = "#FF8FB1", Category = Seguros },
             new() { Key = "saude", Label = "Saúde", Glyph = "saude", Color = "#FF7A7A", Category = Saude },
             new() { Key = "trabalho", Label = "Trabalho", Glyph = "trabalho", Color = "#2DD4BF", Category = Trabalho },
             new() { Key = "imposto", Label = "Imposto de renda", Glyph = "nota", Color = "#2DD4BF", Category = Trabalho },

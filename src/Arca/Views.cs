@@ -241,6 +241,7 @@ namespace Arca
             }
             var b = new Button { Content = g, Style = (Style)FindResource("CardBtn"), Margin = new Thickness(0, 0, 8, 8), Height = 92 };
             b.Click += (_, __) => Go("pasta:" + p.Id + "|" + cat);
+            b.ContextMenu = CategoryMenu(p, cat);
             return b;
         }
 
@@ -264,6 +265,9 @@ namespace Arca
             left.Children.Add(Ui.CategoryTile(cat, 34));
             var t = Ui.Title(cat); t.Margin = new Thickness(12, 0, 0, 0); t.VerticalAlignment = VerticalAlignment.Center;
             left.Children.Add(t);
+            var ren = Ui.IconButton("lapis", "Renomear pasta", (_, __) => RenameCategory(p, cat));
+            ren.Margin = new Thickness(6, 0, 0, 0); ren.VerticalAlignment = VerticalAlignment.Center;
+            left.Children.Add(ren);
             root.Children.Add(HeaderRow(left,
                 Ui.Button("Adicionar", "mais", false, (_, __) => PickFiles(p.Id, cat)),
                 Ui.Button("Baixar pasta (.zip)", "zip", false, (_, __) => ExportZip(docs, "Arca-" + p.Name + "-" + cat, false))));

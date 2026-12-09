@@ -288,7 +288,9 @@ namespace Arca
                 foreach (var cat in CategoriesOf(p))
                 {
                     var ci = Catalog.Category(cat);
-                    NavList.Children.Add(NavItem(ci.Glyph, cat, "pasta:" + p.Id + "|" + cat, Count(docs.Count(d => d.Category == cat)), 22, ci.Color, true));
+                    var cb = NavItem(ci.Glyph, cat, "pasta:" + p.Id + "|" + cat, Count(docs.Count(d => d.Category == cat)), 22, ci.Color, true);
+                    cb.ContextMenu = CategoryMenu(p, cat);
+                    NavList.Children.Add(cb);
                 }
             }
             var orphans = idx.Docs.Count(d => Store.PersonById(d.PersonId) == null);
@@ -357,6 +359,38 @@ namespace Arca
                     });
             }, "#FF7A7A"));
             return m;
+        }
+
+        /// <summary>Menu de uma pasta: renomear, baixar, remover (se vazia).</summary>
+        public ContextMenu CategoryMenu(Person p, string cat)
+        {
+            var m = new ContextMenu();
+            m.Items.Add(Ui.Item("Renomear pasta…", "lapis", () => RenameCategory(p, cat)));
+            var docs = Store.Index.Docs.Where(d => d.PersonId == p.Id && d.Category == cat).ToList();
+            if (docs.Count > 0)
+                m.Items.Add(Ui.Item("Baixar pasta (.zip)", "zip", () => ExportZip(docs, "Arca-" + p.Name + "-" + cat, false)));
+            else
+            {
+                m.Items.Add(new Separator());
+                m.Items.Add(Ui.Item("Remover pasta", "lixeira", () =>
+                {
+                    p.ExtraCategories.Remove(cat); Store.Save(); Go("pessoa:" + p.Id);
+                }, "#FF7A7A"));
+            }
+            return m;
+        }
+
+        public void RenameCategory(Person p, string cat)
+        {
+            AskText("Renomear pasta", "Nome da pasta", cat, "Renomear", name =>
+            {
+                if (name == cat) return;
+                foreach (var d in Store.Index.Docs.Where(d => d.PersonId == p.Id && d.Category == cat)) d.Category = name;
+                p.ExtraCategories.Remove(cat);
+                if (!p.ExtraCategories.Contains(name) && !Store.Index.Docs.Any(d => d.PersonId == p.Id && d.Category == name)) p.ExtraCategories.Add(name);
+                Store.Save();
+                Go("pasta:" + p.Id + "|" + name);
+            });
         }
 
         /// <summary>Junta duas pessoas: os documentos de uma passam para a outra.</summary>
