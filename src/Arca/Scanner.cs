@@ -14,6 +14,7 @@ namespace Arca
     public sealed class Found
     {
         public string Path, Name, Root, Kind, Category, PersonName, Relation, ExpiryKind, Info, Hash;
+        public bool StrongName;
         public DateTime? Expiry;
         public DateTime FileDate;
         public long Size;
@@ -168,7 +169,7 @@ namespace Arca
                     if (known.Contains(hash)) return;
                     var f = new Found
                     {
-                        Path = path, Name = fi.Name, Root = root, Kind = r.Kind, Category = r.Category, PersonName = r.PersonName,
+                        Path = path, Name = fi.Name, Root = root, Kind = r.Kind, Category = r.Category, PersonName = r.PersonName, StrongName = r.StrongName,
                         Relation = Classifier.RelationFromPath(path, root), Expiry = r.Expiry, ExpiryKind = r.ExpiryKind, Info = r.Info,
                         Hash = hash, Size = fi.Length, FileDate = fi.LastWriteTime, Selected = true
                     };
@@ -273,6 +274,8 @@ namespace Arca
                 }
                 if (p == null)
                 {
+                    // campo fraco (cliente, contratante...) só junta com quem já existe; não inventa pessoa
+                    if (!f.StrongName && found.Count(x => x.PersonName != null && Same(Classifier.NameKey(x.PersonName), key)) < 2) continue;
                     p = new Person { Name = FirstName(f.PersonName) };
                     p.Aliases.Add(key);
                     temp.Add(p);

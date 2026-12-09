@@ -34,7 +34,18 @@ namespace Arca
                 Frame.Margin = WindowState == WindowState.Maximized ? new Thickness(7) : new Thickness(0);
                 MaxBtn.Content = Ui.Glyph(WindowState == WindowState.Maximized ? "restaurar" : "maximizar", "#D0D0D0", 12);
             };
-            Loaded += async (_, __) => { await System.Threading.Tasks.Task.Delay(250); await UnlockAsync(); };
+            Loaded += async (_, __) =>
+            {
+#if DEBUG
+                if (Demo.On)
+                {
+                    LockLayer.Visibility = Visibility.Collapsed; Nav.Visibility = Visibility.Visible; ContentLayer.Visibility = Visibility.Visible;
+                    Demo.Run(this);
+                    return;
+                }
+#endif
+                await System.Threading.Tasks.Task.Delay(250); await UnlockAsync();
+            };
             Closed += (_, __) => Store.Close();
             SearchBox.TextChanged += (_, __) => { if (Store.IsOpen && !_busy) { if (SearchBox.Text.Trim().Length > 0) Go("busca"); else if (_page == "busca") Go("tudo"); } };
             SearchBox.PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) SearchBox.Text = ""; };
@@ -189,7 +200,10 @@ namespace Arca
             if (!Store.IsOpen) return;
             _page = page;
             BuildNav();
-            FrameworkElement view = page switch
+            FrameworkElement view;
+            try
+            {
+                view = page switch
             {
                 "vazio" => EmptyView(),
                 "vencendo" => DueView(),
@@ -199,6 +213,17 @@ namespace Arca
                 _ when page.StartsWith("pasta:") => FolderView(page.Substring(6)),
                 _ => Store.Index.Docs.Count == 0 && Store.Index.People.Count == 0 ? EmptyView() : AllView(null),
             };
+            }
+            catch (Exception ex)
+            {
+                // nunca deixa o clique "não fazer nada": mostra o erro na tela
+                Log.Write("tela " + page + ": " + ex);
+                var sp = new StackPanel { Margin = new Thickness(32, 26, 32, 26) };
+                sp.Children.Add(Ui.Title("Não deu para abrir esta tela", 18));
+                var msg = new TextBlock { Text = ex.GetType().Name + ": " + ex.Message, TextWrapping = TextWrapping.Wrap, Foreground = Ui.B("#A8A8A8"), Margin = new Thickness(0, 8, 0, 0) };
+                sp.Children.Add(msg);
+                view = sp;
+            }
             Show(view);
         }
 
@@ -310,6 +335,8 @@ namespace Arca
                 if (!p.ExtraCategories.Contains(name)) p.ExtraCategories.Add(name);
                 Store.Save(); Go("pasta:" + p.Id + "|" + name);
             })));
+            if (Store.Index.People.Count > 1)
+                m.Items.Add(Ui.Item("Juntar com outra pessoa…", "mover", () => JoinPerson(p)));
             m.Items.Add(Ui.Item(p.IsMe ? "Sou eu ✓" : "Sou eu", "pessoa", () =>
             {
                 foreach (var x in Store.Index.People) x.IsMe = false;
@@ -330,6 +357,34 @@ namespace Arca
                     });
             }, "#FF7A7A"));
             return m;
+        }
+
+        /// <summary>Junta duas pessoas: os documentos de uma passam para a outra.</summary>
+        void JoinPerson(Person p)
+        {
+            var list = new StackPanel();
+            var t = new TextBlock { Text = $"Os documentos de {p.Name} passam para a pessoa escolhida, e {p.Name} sai da lista.", TextWrapping = TextWrapping.Wrap, Foreground = Ui.B("#D0D0D0"), FontSize = 13, Margin = new Thickness(0, 0, 0, 12) };
+            list.Children.Add(t);
+            foreach (var o in OrderedPeople().Where(x => x != p))
+            {
+                var other = o;
+                var sp = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(10, 0, 8, 0) };
+                sp.Children.Add(Ui.Glyph("pessoa", "#D0D0D0", 15));
+                var nt = Ui.T(o.Name, 13); nt.Margin = new Thickness(10, 0, 0, 0); sp.Children.Add(nt);
+                var b = new Button { Style = (Style)FindResource("NavBtn"), Height = 32, Content = sp };
+                b.Click += (_, __) =>
+                {
+                    CloseDialog();
+                    foreach (var d in Store.Index.Docs.Where(d => d.PersonId == p.Id)) d.PersonId = other.Id;
+                    foreach (var a in p.Aliases) if (!other.Aliases.Contains(a)) other.Aliases.Add(a);
+                    foreach (var c in p.ExtraCategories) if (!other.ExtraCategories.Contains(c)) other.ExtraCategories.Add(c);
+                    Store.Index.People.Remove(p);
+                    Store.Save();
+                    Go("pessoa:" + other.Id);
+                };
+                list.Children.Add(b);
+            }
+            ShowDialog(new ScrollViewer { Content = list, MaxHeight = 380 }, "Juntar " + p.Name + " com…", 420, null, "pessoa", DialogButton("Cancelar", false, null));
         }
 
         // ---------------- arrastar arquivos para dentro ----------------

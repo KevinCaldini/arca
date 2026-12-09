@@ -83,6 +83,17 @@ namespace Arca
             Directory.CreateDirectory(FilesDir);
             _key = LoadKey();
             Index = ReadIndex(_key) ?? new VaultIndex();
+            // limpeza: pessoas com nome que não é nome ("O", "Ou") viram "Sem dono"
+            var bad = Index.People.Where(p => !p.IsMe && p.Relation == null && Classifier.IsBadPersonName(p.Name)).ToList();
+            if (bad.Count > 0)
+            {
+                foreach (var p in bad)
+                {
+                    Index.People.Remove(p);
+                    foreach (var d in Index.Docs.Where(d => d.PersonId == p.Id)) d.PersonId = null;
+                }
+                Save();
+            }
         }
 
         public static void Close()

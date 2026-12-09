@@ -125,7 +125,7 @@ namespace Arca
         public static Button IconButton(string glyph, string tip, RoutedEventHandler click)
         {
             var b = new Button { Content = Glyph(glyph, "#D0D0D0", 15), Style = (Style)Application.Current.Resources["IconBtn"], ToolTip = tip };
-            b.Click += click;
+            if (click != null) b.Click += click;
             return b;
         }
 

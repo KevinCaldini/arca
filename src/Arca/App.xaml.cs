@@ -24,6 +24,9 @@ namespace Arca
         protected override void OnStartup(StartupEventArgs e)
         {
             DispatcherUnhandledException += (_, ex) => { Log.Write("erro: " + ex.Exception); ex.Handled = true; };
+#if DEBUG
+            if (Environment.GetEnvironmentVariable("ARCA_DEMO") == "1") Console.WriteLine("demo");
+#endif
             AppDomain.CurrentDomain.UnhandledException += (_, ex) => Log.Write("erro fatal: " + ex.ExceptionObject);
 
             // tarefa agendada: só confere os vencimentos e mostra a notificação

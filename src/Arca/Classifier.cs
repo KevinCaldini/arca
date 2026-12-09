@@ -15,6 +15,7 @@ namespace Arca
             public string Kind;
             public int Score;
             public string PersonName;   // nome completo achado no texto
+            public bool StrongName;     // veio de Nome/Titular/Pagador (pode criar pessoa nova)
             public DateTime? Expiry;
             public string ExpiryKind;
             public string Info;
@@ -129,7 +130,8 @@ namespace Arca
             res.Category = RefineCategory(kind, nt + " " + nf, res.Category);
             FindExpiry(kind, nt, res);
             res.Info = FindInfo(kind, text ?? "");
-            res.PersonName = FindName(text ?? "", kind);
+            res.PersonName = FindName(text ?? "", kind, out var strong);
+            res.StrongName = strong;
             return res;
         }
 
@@ -237,29 +239,59 @@ namespace Arca
 
         static readonly HashSet<string> Particles = new() { "da", "de", "do", "das", "dos", "e" };
 
-        public static string FindName(string text, string kind)
+        static readonly HashSet<string> StrongLabels = new()
         {
+            "nome", "nome civil", "nome do titular", "nome completo", "nome do segurado", "nome do paciente",
+            "titular", "pagador", "sacado", "paciente", "segurado", "segurada", "destinatario", "declarante"
+        };
+
+        static readonly HashSet<string> NotName = new()
+        {
+            "o","a","os","as","ou","um","uma","uns","umas","para","pela","pelo","com","sem","que","no","na","nos","nas","em","por","ao","aos",
+            "sr","sra","senhor","senhora","dr","dra","este","esta","esse","essa","seu","sua","meu","minha","todos","todas","nao","sim"
+        };
+
+        /// <summary>Pessoa criada por engano em versões antigas ("O", "Ou"...).</summary>
+        public static bool IsBadPersonName(string name)
+        {
+            var n = Norm(name ?? "").Trim();
+            return n.Length < 3 || NotName.Contains(n.Split(' ')[0]);
+        }
+
+        /// <summary>Nome da pessoa e se veio de um campo forte (Nome, Titular, Pagador...).</summary>
+        public static string FindName(string text, string kind) => FindName(text, kind, out _);
+
+        public static string FindName(string text, string kind, out bool strong)
+        {
+            strong = false;
             foreach (Match m in NameLabelRe.Matches(text))
             {
                 var label = Norm(m.Groups[1].Value);
                 if (kind == "boleto" && label != "pagador" && label != "sacado" && label != "nome" && label != "cliente") continue;
                 var raw = m.Groups[2].Value;
                 var words = new List<string>();
+                bool bad = false;
                 foreach (var w0 in Regex.Split(raw.Trim(), @"\s+"))
                 {
                     var w = w0.Trim('\'', '´');
                     var nw = Norm(w);
                     if (nw.Length == 0) continue;
                     if (Stop.Contains(nw)) break;
+                    bool particle = Particles.Contains(nw);
+                    // nome de gente: cada palavra começa com maiúscula (menos "da", "de", "dos"...)
+                    if (!particle && !char.IsUpper(w[0])) { if (words.Count >= 2) break; bad = true; break; }
+                    if (!particle && NotName.Contains(nw)) { bad = true; break; }
                     words.Add(w);
                     if (words.Count >= 7) break;
                 }
+                if (bad) continue;
                 while (words.Count > 0 && Particles.Contains(Norm(words[^1]))) words.RemoveAt(words.Count - 1);
-                var real = words.Count(w => !Particles.Contains(Norm(w)) && w.Length >= 2);
-                if (real < 2) continue;
+                var real = words.Where(w => !Particles.Contains(Norm(w))).ToList();
+                if (real.Count < 2 || real.Any(w => w.Length < 2) || real[0].Length < 3 || real[^1].Length < 3) continue;
                 var name = string.Join(" ", words);
                 if (Company.IsMatch(Norm(name))) continue;
                 if (name.Length > 60) continue;
+                strong = StrongLabels.Contains(label);
                 return TitleIfUpper(name);
             }
             return null;
