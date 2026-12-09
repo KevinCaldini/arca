@@ -64,6 +64,8 @@ namespace Arca
 
         void ApplyBackdrop(IntPtr h)
         {
+            // sem os botões do Windows (minimizar, maximizar, X) desenhados por trás dos nossos
+            SetWindowLong(h, -16, GetWindowLong(h, -16) & ~0x00080000 /* WS_SYSMENU */);
             try
             {
                 int dark = 1;
@@ -90,6 +92,8 @@ namespace Arca
 
         [StructLayout(LayoutKind.Sequential)] struct MARGINS { public int L, R, T, B; }
         [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
+        [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
+        [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr h, int i, int v);
         [DllImport("dwmapi.dll")] static extern int DwmExtendFrameIntoClientArea(IntPtr hwnd, ref MARGINS m);
 
         [StructLayout(LayoutKind.Sequential)] struct LASTINPUTINFO { public uint cbSize; public uint dwTime; }

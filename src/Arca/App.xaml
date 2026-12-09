@@ -144,6 +144,7 @@
 
         <!-- item do menu lateral: marca azul quando selecionado (Tag=sel) -->
         <Style x:Key="NavBtn" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Foreground" Value="#EDEDED"/>
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="Height" Value="34"/>
@@ -171,6 +172,7 @@
 
         <!-- cartão clicável: mais claro e com a marca azul sob o mouse -->
         <Style x:Key="CardBtn" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Foreground" Value="#F2F2F2"/>
             <Setter Property="Focusable" Value="False"/>
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
