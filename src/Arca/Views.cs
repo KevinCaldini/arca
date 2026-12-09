@@ -38,7 +38,7 @@ namespace Arca
         {
             var sp = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(2, 22, 0, 8) };
             if (icon != null) { ((FrameworkElement)icon).Margin = new Thickness(0, 0, 8, 0); sp.Children.Add(icon); }
-            sp.Children.Add(Ui.T(text, 13, color, FontWeights.SemiBold));
+            sp.Children.Add(Ui.T(text, 15, color, FontWeights.SemiBold));
             return sp;
         }
 
@@ -178,10 +178,10 @@ namespace Arca
             {
                 var docs = idx.Docs.Where(d => d.PersonId == p.Id).ToList();
                 var head = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(2, 24, 0, 10) };
-                head.Children.Add(new Border { Width = 26, Height = 26, CornerRadius = new CornerRadius(13), Background = Ui.B("#14FFFFFF"), Child = Ui.Glyph("pessoa", "#D0D0D0", 14) });
-                var hn = Ui.T(p.Name, 14, "#E8E8E8", FontWeights.SemiBold); hn.Margin = new Thickness(10, 0, 8, 0);
+                head.Children.Add(new Border { Width = 30, Height = 30, CornerRadius = new CornerRadius(15), Background = Ui.B("#14FFFFFF"), Child = Ui.Glyph("pessoa", "#D0D0D0", 16) });
+                var hn = Ui.T(p.Name, 17, "#F2F2F2", FontWeights.SemiBold); hn.Margin = new Thickness(10, 0, 8, 0);
                 head.Children.Add(hn);
-                head.Children.Add(Ui.Muted(Ui.Plural(docs.Count, "documento", "documentos"), 12));
+                head.Children.Add(Ui.Muted(Ui.Plural(docs.Count, "documento", "documentos"), 13));
                 root.Children.Add(head);
 
                 var grid = new UniformGrid { Columns = 4 };
@@ -220,10 +220,10 @@ namespace Arca
             g.RowDefinitions.Add(new RowDefinition());
             g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             var top = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top };
-            top.Children.Add(Ui.CategoryTile(cat, 34));
-            var tx = new StackPanel { Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, MaxWidth = 150 };
-            tx.Children.Add(Ui.T(cat, 13, "#F2F2F2", FontWeights.SemiBold));
-            tx.Children.Add(Ui.Muted(Ui.Plural(docs.Count, "documento", "documentos"), 11.5));
+            top.Children.Add(Ui.CategoryTile(cat, 38));
+            var tx = new StackPanel { Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, MaxWidth = 150 };
+            tx.Children.Add(Ui.T(cat, 15, "#F2F2F2", FontWeights.SemiBold));
+            tx.Children.Add(Ui.Muted(Ui.Plural(docs.Count, "documento", "documentos"), 12.5));
             top.Children.Add(tx);
             g.Children.Add(top);
             int alert = Store.Index.Settings.AlertDays;
@@ -632,13 +632,13 @@ namespace Arca
                 if (g.Key.Person == null)
                 {
                     head.Children.Add(Ui.Glyph("pessoa", "#B8B8B8", 16));
-                    var h = Ui.T("Sem dono definido", 13, "#B8B8B8", FontWeights.SemiBold); h.Margin = new Thickness(8, 0, 0, 0); head.Children.Add(h);
+                    var h = Ui.T("Sem dono definido", 14.5, "#D0D0D0", FontWeights.SemiBold); h.Margin = new Thickness(8, 0, 0, 0); head.Children.Add(h);
                     var hc = Ui.Muted($" · {g.Key.Category}", 12.5); head.Children.Add(hc);
                 }
                 else
                 {
                     head.Children.Add(Ui.Glyph(ci.Glyph, ci.Color, 16));
-                    var h = Ui.T($"{g.Key.Person.Name}  ›  {g.Key.Category}", 13, "#B8B8B8", FontWeights.SemiBold); h.Margin = new Thickness(8, 0, 0, 0); head.Children.Add(h);
+                    var h = Ui.T($"{g.Key.Person.Name}  ›  {g.Key.Category}", 14.5, "#D0D0D0", FontWeights.SemiBold); h.Margin = new Thickness(8, 0, 0, 0); head.Children.Add(h);
                 }
                 var cnt = Ui.Muted($" · {g.Count()}", 12.5); cnt.Margin = new Thickness(4, 0, 0, 0); head.Children.Add(cnt);
                 root.Children.Add(head);

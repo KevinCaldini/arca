@@ -25,14 +25,14 @@ namespace Arca
         {
             InitializeComponent();
             TitleIcon.Content = Ui.Logo(16);
-            MinBtn.Content = Ui.Glyph("minimizar", "#D0D0D0", 14);
-            MaxBtn.Content = Ui.Glyph("maximizar", "#D0D0D0", 12);
-            CloseBtn.Content = Ui.Glyph("fechar", "#D0D0D0", 13);
+            MinBtn.Content = Ui.Glyph("minimizar", "#E0E0E0", 20, 1.0);
+            MaxBtn.Content = Ui.Glyph("maximizar", "#E0E0E0", 20, 1.0);
+            CloseBtn.Content = Ui.Glyph("fechar", "#E0E0E0", 20, 1.0);
             SourceInitialized += (_, __) => ApplyBackdrop(new WindowInteropHelper(this).Handle);
             StateChanged += (_, __) =>
             {
                 Frame.Margin = WindowState == WindowState.Maximized ? new Thickness(7) : new Thickness(0);
-                MaxBtn.Content = Ui.Glyph(WindowState == WindowState.Maximized ? "restaurar" : "maximizar", "#D0D0D0", 12);
+                MaxBtn.Content = Ui.Glyph(WindowState == WindowState.Maximized ? "restaurar" : "maximizar", "#E0E0E0", 20, 1.0);
             };
             Loaded += async (_, __) =>
             {
@@ -246,8 +246,8 @@ namespace Arca
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             g.ColumnDefinitions.Add(new ColumnDefinition());
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            g.Children.Add(Ui.Glyph(glyph, glyphColor, small ? 15 : 16));
-            var t = Ui.T(text, small ? 12.5 : 13, small ? "#DADADA" : "#EDEDED");
+            g.Children.Add(Ui.Glyph(glyph, glyphColor, small ? 16 : 17));
+            var t = Ui.T(text, small ? 13.5 : 14, small ? "#E2E2E2" : "#F0F0F0", indent == 0 && small == false && glyph == "pessoa" ? FontWeights.SemiBold : FontWeights.Normal);
             t.Margin = new Thickness(11, 0, 6, 0);
             Grid.SetColumn(t, 1); g.Children.Add(t);
             if (right != null) { Grid.SetColumn(right, 2); g.Children.Add(right); }
@@ -256,7 +256,7 @@ namespace Arca
 
         Button NavItem(string glyph, string text, string page, UIElement right = null, double indent = 0, string glyphColor = "#D0D0D0", bool small = false)
         {
-            var b = new Button { Content = NavContent(glyph, text, right, indent, glyphColor, small), Style = (Style)FindResource("NavBtn"), Height = small ? 30 : 34, Tag = _page == page ? "sel" : null };
+            var b = new Button { Content = NavContent(glyph, text, right, indent, glyphColor, small), Style = (Style)FindResource("NavBtn"), Height = small ? 32 : 36, Tag = _page == page ? "sel" : null };
             b.Click += (_, __) => { if (_busy) return; if (SearchBox.Text.Length > 0) SearchBox.Text = ""; Go(page); };
             return b;
         }
@@ -271,7 +271,7 @@ namespace Arca
             int due = idx.Docs.Count(d => Reminders.IsDue(d, idx.Settings.AlertDays));
             NavList.Children.Add(NavItem("sino", "Vencendo", "vencendo", due > 0 ? Ui.Badge(due.ToString(), "#FFB04C") : Count(0)));
 
-            var head = Ui.T("Pessoas", 11.5, "#9C9C9C", FontWeights.SemiBold);
+            var head = Ui.T("Pessoas", 12.5, "#9C9C9C", FontWeights.SemiBold);
             head.Margin = new Thickness(10, 16, 10, 6);
             NavList.Children.Add(head);
             if (idx.People.Count == 0)
