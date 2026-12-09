@@ -85,6 +85,7 @@ namespace Arca
             else info = Ui.Muted(Reminders.DaysLeft(d) < 0 ? "pago / vencido" : d.Expiry.Value.ToString("MMM/yyyy", PtBr), 11.5);
             var acts = new StackPanel { Orientation = Orientation.Horizontal, Visibility = Visibility.Collapsed };
             acts.Children.Add(Ui.IconButton("abrir", "Abrir", (_, e) => { OpenDoc(d); e.Handled = true; }));
+            acts.Children.Add(Ui.IconButton("lapis", "Editar nome e tipo", (_, e) => { EditDoc(d); e.Handled = true; }));
             acts.Children.Add(Ui.IconButton("mover", "Mover para outra pasta", (_, e) => { MoveDoc(d); e.Handled = true; }));
             var more = Ui.IconButton("reticencias", "Mais opções", null);
             more.Click += (_, e) => { var m = DocMenu(d); m.PlacementTarget = more; m.Placement = PlacementMode.Bottom; m.IsOpen = true; e.Handled = true; };
@@ -108,18 +109,14 @@ namespace Arca
             var m = new ContextMenu();
             m.Items.Add(Ui.Item("Abrir", "abrir", () => OpenDoc(d)));
             m.Items.Add(Ui.Item("Mover para…", "mover", () => MoveDoc(d)));
-            m.Items.Add(Ui.Item("Renomear…", "lapis", () => AskText("Renomear documento", "Nome", Path.GetFileNameWithoutExtension(d.Name), "Renomear", n =>
-            {
-                d.OriginalName ??= d.Name;
-                d.Name = Store.UniqueName(Catalog.CleanName(n), Path.GetExtension(d.Name), d.PersonId, d.Category, d); d.ManualName = true; Store.Save(); Refresh();
-            })));
+            m.Items.Add(Ui.Item("Editar nome e tipo…", "lapis", () => EditDoc(d)));
             if (d.OriginalName != null && d.OriginalName != d.Name)
                 m.Items.Add(Ui.Item("Voltar ao nome original", "voltar", () =>
                 {
                     d.Name = Store.UniqueName(Path.GetFileNameWithoutExtension(d.OriginalName), Path.GetExtension(d.OriginalName), d.PersonId, d.Category, d);
                     d.ManualName = true; Store.Save(); Refresh();
                 }));
-            m.Items.Add(Ui.Item("Tipo do documento…", "notas", () => ChooseKind(d)));
+            m.Items.Add(Ui.Item("Tipos e cores…", "notas", () => ChooseKind(d)));
             m.Items.Add(Ui.Item("Definir vencimento…", "calendario", () => AskDate(d)));
             if (d.Expiry != null)
                 m.Items.Add(Ui.Item(d.Dismissed ? "Voltar a avisar" : "Não avisar mais", d.Dismissed ? "sino" : "sinoOff", () => { d.Dismissed = !d.Dismissed; Store.Save(); Refresh(); }));
@@ -252,8 +249,8 @@ namespace Arca
 
             if (personId == "" || (personId != null && only == null))
             {
-                root.Children.Add(Section("Documentos sem dono"));
-                foreach (var d in idx.Docs.Where(d => Store.PersonById(d.PersonId) == null).OrderBy(d => d.Name)) root.Children.Add(DocRow(d));
+                root.Children.Add(SectionWithSort("Documentos sem dono"));
+                foreach (var d in SortDocs(idx.Docs.Where(d => Store.PersonById(d.PersonId) == null))) root.Children.Add(DocRow(d));
                 return Page(root);
             }
 
@@ -412,16 +409,101 @@ namespace Arca
                 return Page(root);
             }
             int alert = Store.Index.Settings.AlertDays;
+            if (Store.Index.Settings.SortBy != "padrao")
+            {
+                root.Children.Add(SectionWithSort("Documentos"));
+                foreach (var d in SortDocs(docs)) root.Children.Add(DocRow(d));
+                return Page(root);
+            }
             var due = docs.Where(d => Reminders.IsDue(d, alert)).OrderBy(Reminders.DaysLeft).ToList();
             var rest = docs.Except(due).OrderBy(d => d.Expiry == null).ThenBy(d => d.Expiry).ThenByDescending(d => d.FileDate ?? d.Added).ToList();
             if (due.Count > 0)
             {
-                root.Children.Add(Section("Vencendo"));
+                root.Children.Add(SectionWithSort("Vencendo"));
                 foreach (var d in due) root.Children.Add(DocRow(d));
             }
-            root.Children.Add(Section(due.Count > 0 ? "Em dia" : "Documentos"));
+            root.Children.Add(due.Count > 0 ? Section("Em dia") : SectionWithSort("Documentos"));
             foreach (var d in rest) root.Children.Add(DocRow(d));
             return Page(root);
+        }
+
+        // ---------------- ordem dos documentos ----------------
+
+        static readonly (string key, string label)[] SortOptions =
+            { ("padrao", "Vencimento"), ("nome", "Nome"), ("tipo", "Tipo"), ("extensao", "Extensão"), ("data", "Data") };
+
+        /// <summary>Ordem natural: "Parcela 2" vem antes de "Parcela 10"; sem diferença de maiúscula e acento.</summary>
+        public static int NaturalCompare(string a, string b)
+        {
+            a ??= ""; b ??= "";
+            var ra = System.Text.RegularExpressions.Regex.Split(a, @"(\d+)");
+            var rb = System.Text.RegularExpressions.Regex.Split(b, @"(\d+)");
+            for (int i = 0; i < Math.Min(ra.Length, rb.Length); i++)
+            {
+                int c;
+                bool na = ra[i].Length > 0 && char.IsDigit(ra[i][0]), nb = rb[i].Length > 0 && char.IsDigit(rb[i][0]);
+                if (na && nb)
+                {
+                    var ta = ra[i].TrimStart('0'); var tb = rb[i].TrimStart('0');
+                    c = ta.Length != tb.Length ? ta.Length.CompareTo(tb.Length) : string.CompareOrdinal(ta, tb);
+                }
+                else c = PtBr.CompareInfo.Compare(ra[i], rb[i], System.Globalization.CompareOptions.IgnoreCase | System.Globalization.CompareOptions.IgnoreNonSpace);
+                if (c != 0) return c;
+            }
+            return ra.Length.CompareTo(rb.Length);
+        }
+
+        static List<Doc> SortDocs(IEnumerable<Doc> docs)
+        {
+            var s = Store.Index.Settings;
+            var cmp = Comparer<string>.Create(NaturalCompare);
+            IOrderedEnumerable<Doc> o = s.SortBy switch
+            {
+                "tipo" => docs.OrderBy(d => Catalog.Kind(d.Kind).Label, cmp).ThenBy(d => d.Name, cmp),
+                "extensao" => docs.OrderBy(d => Path.GetExtension(d.Name).ToLowerInvariant(), cmp).ThenBy(d => d.Name, cmp),
+                "data" => docs.OrderBy(d => d.FileDate ?? d.Added).ThenBy(d => d.Name, cmp),
+                "nome" => docs.OrderBy(d => d.Name, cmp),
+                _ => docs.OrderBy(d => d.Expiry == null).ThenBy(d => d.Expiry).ThenBy(d => d.Name, cmp),
+            };
+            var l = o.ToList();
+            if (s.SortDesc) l.Reverse();
+            return l;
+        }
+
+        /// <summary>"Ordenar: Nome ▾" e a seta de crescente/decrescente, à direita do título da seção.</summary>
+        FrameworkElement SectionWithSort(string title)
+        {
+            var s = Store.Index.Settings;
+            var g = new Grid();
+            g.ColumnDefinitions.Add(new ColumnDefinition());
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            g.Children.Add(Section(title));
+            var sp = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 6) };
+            var lbl = Ui.Muted("Ordenar por", 12); lbl.Margin = new Thickness(0, 0, 8, 0); sp.Children.Add(lbl);
+            var cur = SortOptions.FirstOrDefault(o => o.key == s.SortBy).label ?? "Vencimento";
+            var bsp = new StackPanel { Orientation = Orientation.Horizontal };
+            bsp.Children.Add(Ui.T(cur, 12.5));
+            var ch = Ui.Glyph("baixo", "#A8A8A8", 10); ch.Margin = new Thickness(8, 0, 0, 0); bsp.Children.Add(ch);
+            var by = new Button { Style = (Style)FindResource("Btn"), Height = 28, Padding = new Thickness(10, 0, 10, 0), Content = bsp };
+            by.Click += (_, __) =>
+            {
+                var m = new ContextMenu();
+                foreach (var (key, label) in SortOptions)
+                {
+                    var k = key;
+                    m.Items.Add(Ui.Item(label, k == s.SortBy ? "check" : null, () => { s.SortBy = k; Store.Save(); Refresh(); }));
+                }
+                m.PlacementTarget = by; m.Placement = PlacementMode.Bottom; m.IsOpen = true;
+            };
+            sp.Children.Add(by);
+            if (s.SortBy != "padrao")
+            {
+                var dir = Ui.IconButton(s.SortDesc ? "baixo" : "cima", s.SortDesc ? "Decrescente (Z → A, 9 → 0)" : "Crescente (A → Z, 0 → 9)", (_, __) => { s.SortDesc = !s.SortDesc; Store.Save(); Refresh(); });
+                dir.Margin = new Thickness(4, 0, 0, 0); dir.Width = 28; dir.Height = 28;
+                sp.Children.Add(dir);
+            }
+            Grid.SetColumn(sp, 1); g.Children.Add(sp);
+            return g;
         }
 
         // ---------------- vencendo ----------------
@@ -1011,9 +1093,10 @@ namespace Arca
                         {
                             var text = await TextReader.ReadAsync(tmp, true);
                             try { File.Delete(tmp); } catch { }
-                            if (string.IsNullOrWhiteSpace(text)) return ((string)null, (string)null, (string)null);
+                            text ??= "";
                             // relê o tipo também (um histórico salvo como certificado volta a ser histórico)
-                            var r = manualKind ? null : Classifier.Classify(fname, text, "");
+                            var r = manualKind ? null : Classifier.Classify(fname, text, "") ?? (kind == "outro" ? Classifier.Classify(fname, text, "", 3) : null);
+                            if (string.IsNullOrWhiteSpace(text) && r == null) return ((string)null, (string)null, (string)null);
                             var k = r?.Kind ?? kind;
                             return (Namer.Build(k, text, fname, pname), k, pid == null || Store.PersonById(pid) == null ? People.FindMention(text, nameIndex) : null);
                         });
@@ -1049,7 +1132,7 @@ namespace Arca
                 if (complete && Store.IsOpen && Store.Index == idx)
                 {
                     idx.Settings.AutoNamedOld = true;
-                    if (naming) idx.Settings.AutoNamedV2 = true;
+                    if (naming) idx.Settings.AutoNamedV3 = true;
                     idx.Settings.OwnersChecked = true;
                     Store.Save();
                 }

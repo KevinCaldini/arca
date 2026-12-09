@@ -38,7 +38,7 @@
                 <StackPanel x:Name="NavBottom" DockPanel.Dock="Bottom"/>
                 <TextBox x:Name="SearchBox" DockPanel.Dock="Top" Style="{StaticResource Box}" Tag="Pesquisar no cofre" Margin="2,2,2,10"/>
                 <ScrollViewer x:Name="NavScroll">
-                    <StackPanel x:Name="NavList"/>
+                    <StackPanel x:Name="NavList" Margin="0,0,10,0"/>
                 </ScrollViewer>
             </DockPanel>
             <!-- conteúdo -->

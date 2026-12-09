@@ -128,6 +128,60 @@ namespace Arca
             Dispatcher.BeginInvoke(new Action(() => { tb.Focus(); tb.SelectAll(); }), System.Windows.Threading.DispatcherPriority.Input);
         }
 
+        /// <summary>Editar à mão o nome e o tipo (ícone e cor) de um documento.</summary>
+        void EditDoc(Doc d)
+        {
+            string kind = d.Kind;
+            var sp = new StackPanel();
+            var l = Ui.Muted("Nome", 12); l.Margin = new Thickness(0, 0, 0, 6); sp.Children.Add(l);
+            var tb = new TextBox { Style = (Style)FindResource("Box"), Text = System.IO.Path.GetFileNameWithoutExtension(d.Name) };
+            sp.Children.Add(tb);
+            var l2 = Ui.Muted("Tipo", 12); l2.Margin = new Thickness(0, 16, 0, 6); sp.Children.Add(l2);
+            var kindBtn = new Button { Style = (Style)FindResource("Btn"), HorizontalAlignment = HorizontalAlignment.Left, MinWidth = 220, Height = 34, HorizontalContentAlignment = HorizontalAlignment.Stretch };
+            void ShowKind()
+            {
+                var k = Catalog.Kind(kind);
+                var g = new Grid();
+                g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                g.ColumnDefinitions.Add(new ColumnDefinition());
+                g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                g.Children.Add(Ui.Glyph(k.Glyph, k.Color, 15));
+                var t = Ui.T(k.Label, 13); t.Margin = new Thickness(10, 0, 12, 0); Grid.SetColumn(t, 1); g.Children.Add(t);
+                var ch = Ui.Glyph("baixo", "#A8A8A8", 10); Grid.SetColumn(ch, 2); g.Children.Add(ch);
+                kindBtn.Content = g;
+            }
+            ShowKind();
+            kindBtn.Click += (_, __) =>
+            {
+                var m = new ContextMenu { MaxHeight = 420 };
+                foreach (var k in Catalog.AllKinds().OrderBy(k => k.Key == "outro").ThenBy(k => k.Label, StringComparer.CurrentCulture))
+                {
+                    var key = k.Key;
+                    var it = Ui.Item(k.Label, k.Glyph, () => { kind = key; ShowKind(); }, k.Color);
+                    if (key == kind) it.FontWeight = FontWeights.SemiBold;
+                    m.Items.Add(it);
+                }
+                m.PlacementTarget = kindBtn; m.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom; m.IsOpen = true;
+            };
+            sp.Children.Add(kindBtn);
+            void Save()
+            {
+                var n = Catalog.CleanName(tb.Text.Trim());
+                var oldName = System.IO.Path.GetFileNameWithoutExtension(d.Name);
+                if (n.Length > 0 && n != oldName)
+                {
+                    d.OriginalName ??= d.Name;
+                    d.Name = Store.UniqueName(n, System.IO.Path.GetExtension(d.Name), d.PersonId, d.Category, d);
+                    d.ManualName = true;
+                }
+                if (kind != d.Kind) { d.Kind = kind; d.ManualKind = true; }
+                Store.Save(); Refresh();
+            }
+            tb.KeyDown += (_, e) => { if (e.Key == Key.Enter) { CloseDialog(); Save(); } };
+            ShowDialog(sp, "Editar documento", 460, null, "lapis", DialogButton("Salvar", true, Save), DialogButton("Cancelar", false, null));
+            Dispatcher.BeginInvoke(new Action(() => { tb.Focus(); tb.SelectAll(); }), System.Windows.Threading.DispatcherPriority.Input);
+        }
+
         /// <summary>Escolher o tipo do documento (CPF, Certidão...), criar um tipo novo ou editar nome e cor.</summary>
         void ChooseKind(Doc d)
         {

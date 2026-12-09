@@ -11,6 +11,9 @@
 - Depois de guardar, pergunta se exclui os originais do Windows (vão para a Lixeira) ou mantém.
 - Dá nome aos documentos pelo que está escrito neles e pelo nome do arquivo: o que é, o assunto e de onde vem, como "Certificado – Bubble Avançado – NoCode StartUp", "Seguro da moto – Suhai – 2024", "Conta de luz – Enel – Março 2024" ou "Imposto de renda 2024 (ano-base 2023)". Vale para os novos e para os que já estão no cofre. Dá para voltar ao nome original pelo botão direito.
 - Dá para criar uma pessoa à mão: botão "+" ao lado de Pessoas, no menu, ou "Nova pessoa" na tela inicial do cofre.
+- Arquivos escolhidos pelo botão "Adicionar" também ganham nome, tipo e ícone pelo conteúdo (ou pelo nome do arquivo, quando não dá para ler).
+- Nome e tipo de qualquer documento podem ser editados à mão pelo lápis que aparece ao passar o mouse.
+- Dentro das pastas, dá para ordenar por vencimento, nome, tipo, extensão ou data, em ordem crescente ou decrescente (números em ordem natural: 2 antes de 10).
 - Pastas e pessoas podem ser renomeadas (botão direito ou o lápis ao lado do nome da pasta), e toda pasta pode ter subpastas (botão "Nova subpasta" dentro da pasta).
 - Dá para arrastar um documento e soltar em outra pasta, tanto nas pastas do menu ao lado quanto nos cartões de pasta. Também dá para soltar arquivos do Windows direto numa pasta.
 - O tipo de cada documento (CPF, Certidão, Boleto...) pode ser trocado à mão pelo botão direito, em "Tipo do documento". Dá para criar tipos novos e mudar o nome e a cor de qualquer tipo, escolhendo entre 20 cores.

@@ -167,6 +167,8 @@ namespace Arca
                     string text = await TextReader.ReadAsync(path, allowOcr);
                     if (text == null && !manual) return; // PDF com muitas páginas: livro, manual...
                     var r = Classifier.Classify(fi.Name, text ?? "", path);
+                    // escolhido à mão: aceita pistas mais fracas (nome do arquivo) antes de cair em "Documento"
+                    if (r == null && manual) r = Classifier.Classify(fi.Name, text ?? "", path, 3);
                     if (r == null && manual) r = new Classifier.Result { Kind = "outro", Category = Catalog.Outros };
                     if (r == null) return;
                     var hash = Store.HashFile(path);

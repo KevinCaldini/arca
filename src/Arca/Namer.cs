@@ -563,6 +563,8 @@ namespace Arca
             if (string.IsNullOrWhiteSpace(s)) return null;
             s = Regex.Replace(s, @"(?i)\s*(cnpj|cie|c[oó]digo|inep|endere[cç]o|rua |av\.|avenida|telefone|tel\.|fone|cep|munic[ií]pio|cidade|diretoria|ato de cria|resolu[çc]|portaria|-\s*\d|\d{2}\.\d{3}|\(\d{2}\)).*$", "");
             s = Regex.Replace(s, @"\s+[-–|]\s+.*$", "");
+            s = Regex.Replace(s, @"(?<=\s|^)[-–]+(?=\S)|(?<=\S)[-–]+(?=\s|$)", " ");   // "-Prof. Fulano-" → "Prof. Fulano"
+            s = Regex.Replace(s, @"\s+", " ").Trim();
             s = Regex.Replace(s, @"(?i)\s*(,|;| certific| declar| atest| confer| torna p[úu]blico| no uso).*$", "");
             s = Regex.Replace(s, @"[\s,.;:\-–]+$", "").Trim();
             s = Regex.Replace(s, @"\s+", " ");

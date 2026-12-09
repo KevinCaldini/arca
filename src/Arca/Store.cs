@@ -63,6 +63,10 @@ namespace Arca
         public bool AutoNamedOld { get; set; }
         /// <summary>Já passou pela regra nova de nomes (o que é, assunto e de onde vem).</summary>
         public bool AutoNamedV2 { get; set; }
+        public bool AutoNamedV3 { get; set; }
+        /// <summary>Ordem dos documentos nas pastas: padrao, nome, tipo, extensao, data.</summary>
+        public string SortBy { get; set; } = "padrao";
+        public bool SortDesc { get; set; }
         /// <summary>Documentos sem dono já foram relidos procurando o nome de alguém do cofre.</summary>
         public bool OwnersChecked { get; set; }
     }

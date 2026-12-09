@@ -46,7 +46,7 @@ namespace Arca
             Mk("passaporte", new[] { @"passaporte|5", @"passport|4" }, new[] { @"passaporte|6", @"passport|6" }),
             Mk("certidao", new[] { @"certidao de (nascimento|casamento|obito)|6", @"registro civil das pessoas naturais|4" },
                      new[] { @"certidao|6", @"nascimento|3", @"casamento|3" }),
-            Mk("titulo", new[] { @"titulo de eleitor|5", @"justica eleitoral|3", @"zona eleitoral|2" }, new[] { @"titulo de eleitor|6", @"e-?titulo|6" }),
+            Mk("titulo", new[] { @"titulo de eleitor|5", @"justica eleitoral|3", @"zona eleitoral|2" }, new[] { @"titulo (de )?eleit(or|oral)|6", @"e-?titulo|6", @"(^|[^a-z])titulo([^a-z]|$)|4" }),
             Mk("reservista", new[] { @"certificado de reservista|6", @"certificado de dispensa de incorporacao|6", @"dispensa de incorporacao|5", @"certificado de alistamento militar|6", @"servico militar|3", @"ministerio da defesa|2", @"(^|\W)exercito brasileiro|2", @"junta de servico militar|4", @"(^|\W)ra(\W).{0,10}\d{6,}|1" },
                      new[] { @"reservista|7", @"alistamento|6", @"dispensa militar|6", @"(^|[^a-z])cdi([^a-z]|$)|5" }),
             Mk("sus", new[] { @"cartao nacional de saude|6", @"cartao (do )?sus|6", @"(^|\W)cns(\W|$)|3", @"sistema unico de saude|3" },
@@ -133,7 +133,7 @@ namespace Arca
         }
 
         /// <summary>O documento é de um tipo que vale guardar? (Pontuação mínima atingida.)</summary>
-        public static Result Classify(string fileName, string text, string fullPath)
+        public static Result Classify(string fileName, string text, string fullPath, int minScore = 5)
         {
             var nf = Norm(System.IO.Path.GetFileNameWithoutExtension(fileName)).Replace('_', ' ');
             var nt = OcrFix(Norm(text ?? ""));
@@ -173,7 +173,7 @@ namespace Arca
             if (kind == "curso" && Regex.IsMatch(nt, @"conclusao do ensino (medio|fundamental)|conclu(iu|sao de) o ensino (medio|fundamental)")) kind = "diploma";
             if (kind == "notafiscal" && Sc("garantia") >= 6) kind = "garantia";
             int score = Sc(kind);
-            if (score < 5) return null;
+            if (score < minScore) return null;
 
             var res = new Result { Kind = kind, Score = score, Category = Catalog.Kind(kind).Category };
             res.Category = RefineCategory(kind, nt + " " + nf, res.Category);
