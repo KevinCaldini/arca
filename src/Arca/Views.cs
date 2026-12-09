@@ -931,6 +931,7 @@ namespace Arca
             _naming = true;
             var idx = Store.Index;
             var docs = idx.Docs.Where(d => !d.ManualName && (all || d.OriginalName == null)).ToList();
+            Namer.SetKnownNames(idx.People.Select(p => p.Name).Append(People.WindowsDisplayName()));
             int changed = 0;
             bool complete = true;
             TextBlock label = null;
@@ -953,13 +954,14 @@ namespace Arca
                         var tmp = Store.ExtractToTemp(d);
                         var kind = d.Kind;
                         var fname = d.OriginalName ?? d.Name;
+                        var pid = d.PersonId;
                         title = await Task.Run(async () =>
                         {
                             var text = await TextReader.ReadAsync(tmp, true);
                             try { File.Delete(tmp); } catch { }
                             if (string.IsNullOrWhiteSpace(text)) return null;
                             if (kind == "outro") return Classifier.Classify(fname, text, "")?.Title;
-                            return Namer.Build(kind, text, fname);
+                            return Namer.Build(kind, text, fname, Store.PersonName(pid));
                         });
                     }
                     catch (Exception ex) { Log.Write("nome automático: " + ex.GetType().Name); }

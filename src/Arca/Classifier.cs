@@ -153,7 +153,7 @@ namespace Arca
             res.Info = FindInfo(kind, text ?? "");
             res.PersonName = FindName(text ?? "", kind, out var strong);
             res.StrongName = strong;
-            res.Title = Namer.Build(kind, text ?? "", fileName);
+            res.Title = Namer.Build(kind, text ?? "", fileName, res.PersonName);
             return res;
         }
 

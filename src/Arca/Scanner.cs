@@ -135,6 +135,7 @@ namespace Arca
         public static async Task<List<Found>> RunAsync(IEnumerable<string> roots, IEnumerable<string> files, ScanProgress prog, CancellationToken ct)
         {
             var known = new HashSet<string>(Store.Index.Docs.Select(d => d.Hash).Where(h => h != null));
+            Namer.SetKnownNames(Store.Index.People.Select(p => p.Name).Append(People.WindowsDisplayName()));
             var picturesRoot = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
             List<(string file, string root)> list;
             bool manual = files != null;
