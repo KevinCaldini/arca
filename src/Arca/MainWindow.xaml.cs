@@ -292,7 +292,7 @@ namespace Arca
                 foreach (var cat in CategoriesOf(p))
                 {
                     var ci = Catalog.Category(cat);
-                    var cb = NavItem(ci.Glyph, cat, "pasta:" + p.Id + "|" + cat, Count(docs.Count(d => d.Category == cat)), 22, ci.Color, true);
+                    var cb = NavItem(ci.Glyph, cat, "pasta:" + p.Id + "|" + cat, Count(docs.Count(d => Catalog.Under(d.Category, cat))), 22, ci.Color, true);
                     cb.ContextMenu = CategoryMenu(p, cat);
                     NavList.Children.Add(cb);
                 }
@@ -323,9 +323,28 @@ namespace Arca
         public IEnumerable<Person> OrderedPeople() =>
             Store.Index.People.OrderByDescending(p => p.IsMe).ThenByDescending(p => Store.Index.Docs.Count(d => d.PersonId == p.Id)).ThenBy(p => p.Name);
 
+        /// <summary>Subpastas diretas de uma pasta.</summary>
+        public static List<string> SubfoldersOf(Person p, string cat) =>
+            Store.Index.Docs.Where(d => d.PersonId == p.Id).Select(d => d.Category).Concat(p.ExtraCategories)
+                .Where(c => c != null && c.StartsWith(cat + "/"))
+                .Select(c => cat + "/" + c.Substring(cat.Length + 1).Split('/')[0]).Distinct().OrderBy(c => c).ToList();
+
+        /// <summary>Todas as pastas e subpastas de uma pessoa (para mover).</summary>
+        public static List<string> AllFoldersOf(Person p)
+        {
+            var set = new HashSet<string>();
+            foreach (var c in Store.Index.Docs.Where(d => d.PersonId == p.Id).Select(d => d.Category).Concat(p.ExtraCategories))
+            {
+                if (c == null) continue;
+                var parts = c.Split('/');
+                for (int i = 1; i <= parts.Length; i++) set.Add(string.Join("/", parts.Take(i)));
+            }
+            return set.OrderBy(c => Catalog.CategoryOrder(Catalog.Top(c))).ThenBy(c => c).ToList();
+        }
+
         public static List<string> CategoriesOf(Person p)
         {
-            var cats = Store.Index.Docs.Where(d => d.PersonId == p.Id).Select(d => d.Category).Concat(p.ExtraCategories).Distinct().ToList();
+            var cats = Store.Index.Docs.Where(d => d.PersonId == p.Id).Select(d => d.Category).Concat(p.ExtraCategories).Select(Catalog.Top).Distinct().ToList();
             return cats.OrderBy(Catalog.CategoryOrder).ThenBy(c => c).ToList();
         }
 
@@ -336,8 +355,9 @@ namespace Arca
             {
                 p.Name = name; Store.Save(); Refresh();
             })));
-            m.Items.Add(Ui.Item("Nova pasta…", "mais", () => AskText("Nova pasta para " + p.Name, "Nome da pasta", "", "Criar", name =>
+            m.Items.Add(Ui.Item("Nova pasta…", "mais", () => AskText("Nova pasta para " + p.Name, "Nome da pasta", "", "Criar", input =>
             {
+                var name = Catalog.CleanName(input); if (name.Length == 0) return;
                 if (!p.ExtraCategories.Contains(name)) p.ExtraCategories.Add(name);
                 Store.Save(); Go("pasta:" + p.Id + "|" + name);
             })));
@@ -370,7 +390,8 @@ namespace Arca
         {
             var m = new ContextMenu();
             m.Items.Add(Ui.Item("Renomear pasta…", "lapis", () => RenameCategory(p, cat)));
-            var docs = Store.Index.Docs.Where(d => d.PersonId == p.Id && d.Category == cat).ToList();
+            m.Items.Add(Ui.Item("Nova subpasta…", "mais", () => NewSubfolder(p, cat)));
+            var docs = Store.Index.Docs.Where(d => d.PersonId == p.Id && Catalog.Under(d.Category, cat)).ToList();
             if (docs.Count > 0)
                 m.Items.Add(Ui.Item("Baixar pasta (.zip)", "zip", () => ExportZip(docs, "Arca-" + p.Name + "-" + cat, false)));
             else
@@ -378,7 +399,8 @@ namespace Arca
                 m.Items.Add(new Separator());
                 m.Items.Add(Ui.Item("Remover pasta", "lixeira", () =>
                 {
-                    p.ExtraCategories.Remove(cat); Store.Save(); Go("pessoa:" + p.Id);
+                    p.ExtraCategories.RemoveAll(c => Catalog.Under(c, cat)); Store.Save();
+                    Go(cat.Contains('/') ? "pasta:" + p.Id + "|" + cat.Substring(0, cat.LastIndexOf('/')) : "pessoa:" + p.Id);
                 }, "#FF7A7A"));
             }
             return m;
@@ -386,12 +408,31 @@ namespace Arca
 
         public void RenameCategory(Person p, string cat)
         {
-            AskText("Renomear pasta", "Nome da pasta", cat, "Renomear", name =>
+            AskText("Renomear pasta", "Nome da pasta", Catalog.Leaf(cat), "Renomear", input =>
             {
+                var leaf = Catalog.CleanName(input);
+                if (leaf.Length == 0) return;
+                var parent = cat.Contains('/') ? cat.Substring(0, cat.LastIndexOf('/')) + "/" : "";
+                var name = parent + leaf;
                 if (name == cat) return;
-                foreach (var d in Store.Index.Docs.Where(d => d.PersonId == p.Id && d.Category == cat)) d.Category = name;
-                p.ExtraCategories.Remove(cat);
+                string Swap(string c) => c == cat ? name : name + c.Substring(cat.Length);
+                foreach (var d in Store.Index.Docs.Where(d => d.PersonId == p.Id && Catalog.Under(d.Category, cat))) d.Category = Swap(d.Category);
+                for (int i = 0; i < p.ExtraCategories.Count; i++) if (Catalog.Under(p.ExtraCategories[i], cat)) p.ExtraCategories[i] = Swap(p.ExtraCategories[i]);
                 if (!p.ExtraCategories.Contains(name) && !Store.Index.Docs.Any(d => d.PersonId == p.Id && d.Category == name)) p.ExtraCategories.Add(name);
+                p.ExtraCategories = p.ExtraCategories.Distinct().ToList();
+                Store.Save();
+                Go("pasta:" + p.Id + "|" + name);
+            });
+        }
+
+        public void NewSubfolder(Person p, string cat)
+        {
+            AskText("Nova subpasta em " + Catalog.Leaf(cat), "Nome da subpasta", "", "Criar", input =>
+            {
+                var leaf = Catalog.CleanName(input);
+                if (leaf.Length == 0) return;
+                var name = cat + "/" + leaf;
+                if (!p.ExtraCategories.Contains(name)) p.ExtraCategories.Add(name);
                 Store.Save();
                 Go("pasta:" + p.Id + "|" + name);
             });

@@ -160,8 +160,9 @@ namespace Arca
                 pList.Children.Clear(); cList.Children.Clear();
                 foreach (var p in people) { var pp = p; pList.Children.Add(Opt("pessoa", "#D0D0D0", p.Name, p == selP && newP.Text.Length == 0, () => { selP = pp; newP.Text = ""; Build(); })); }
                 var cats = Catalog.Categories.Select(c => c.Name).Concat(selP?.ExtraCategories ?? new List<string>())
-                    .Concat(selP == null ? Enumerable.Empty<string>() : Store.Index.Docs.Where(d => d.PersonId == selP.Id).Select(d => d.Category)).Distinct();
-                foreach (var c in cats) { var cc = c; var ci = Catalog.Category(c); cList.Children.Add(Opt(ci.Glyph, ci.Color, c, c == selC && newC.Text.Length == 0, () => { selC = cc; newC.Text = ""; Build(); })); }
+                    .Concat(selP == null ? Enumerable.Empty<string>() : AllFoldersOf(selP)).Where(c => c != Catalog.CarroAntigo || (selP != null && AllFoldersOf(selP).Contains(c))).Distinct()
+                    .OrderBy(c => Catalog.CategoryOrder(Catalog.Top(c))).ThenBy(c => c);
+                foreach (var c in cats) { var cc = c; var ci = Catalog.Category(c); cList.Children.Add(Opt(ci.Glyph, ci.Color, Catalog.Disp(c), c == selC && newC.Text.Length == 0, () => { selC = cc; newC.Text = ""; Build(); })); }
             }
             newP.TextChanged += (_, __) => { if (newP.Text.Length <= 1) Build(); };
             newC.TextChanged += (_, __) => { if (newC.Text.Length <= 1) Build(); };
@@ -183,7 +184,7 @@ namespace Arca
                         p = people.FirstOrDefault(x => string.Equals(x.Name, np, StringComparison.OrdinalIgnoreCase)) ?? new Person { Name = np };
                     }
                     if (p == null) return;
-                    var c = newC.Text.Trim().Length > 0 ? newC.Text.Trim() : selC;
+                    var c = Catalog.CleanName(newC.Text).Length > 0 ? Catalog.CleanName(newC.Text) : selC;
                     if (!Catalog.Categories.Any(x => x.Name == c) && !p.ExtraCategories.Contains(c)) p.ExtraCategories.Add(c);
                     done(p, c);
                 }),

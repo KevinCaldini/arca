@@ -68,7 +68,7 @@ namespace Arca
             var sub = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 0) };
             sub.Children.Add(Ui.T(kind.Label, 11.5, kind.Color, FontWeights.SemiBold));
             var parts = new List<string>();
-            if (showWhere) parts.Add(Store.PersonName(d.PersonId) + " › " + d.Category);
+            if (showWhere) parts.Add(Store.PersonName(d.PersonId) + " › " + Catalog.Disp(d.Category));
             var et = ExpiryText(d);
             if (et != null) parts.Add(et);
             if (d.Info != null) parts.Add(d.Info);
@@ -187,7 +187,7 @@ namespace Arca
                 var grid = new UniformGrid { Columns = 4 };
                 foreach (var cat in CategoriesOf(p))
                 {
-                    var cd = docs.Where(d => d.Category == cat).ToList();
+                    var cd = docs.Where(d => Catalog.Under(d.Category, cat)).ToList();
                     grid.Children.Add(FolderCard(p, cat, cd));
                 }
                 var add = new Button { Style = (Style)FindResource("CardBtn"), Margin = new Thickness(0, 0, 8, 8), Height = 92, Opacity = 0.8 };
@@ -196,8 +196,9 @@ namespace Arca
                 var at = Ui.Muted("Nova pasta", 12.5); at.Margin = new Thickness(8, 0, 0, 0); addSp.Children.Add(at);
                 add.Content = addSp;
                 var person = p;
-                add.Click += (_, __) => AskText("Nova pasta para " + person.Name, "Nome da pasta", "", "Criar", name =>
+                add.Click += (_, __) => AskText("Nova pasta para " + person.Name, "Nome da pasta", "", "Criar", input =>
                 {
+                    var name = Catalog.CleanName(input); if (name.Length == 0) return;
                     if (!person.ExtraCategories.Contains(name)) person.ExtraCategories.Add(name);
                     Store.Save(); Go("pasta:" + person.Id + "|" + name);
                 });
@@ -221,9 +222,10 @@ namespace Arca
             g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             var top = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top };
             top.Children.Add(Ui.CategoryTile(cat, 38));
-            var tx = new StackPanel { Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, MaxWidth = 150 };
-            tx.Children.Add(Ui.T(cat, 15, "#F2F2F2", FontWeights.SemiBold));
-            tx.Children.Add(Ui.Muted(Ui.Plural(docs.Count, "documento", "documentos"), 12.5));
+            var tx = new StackPanel { Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, MaxWidth = 170 };
+            tx.Children.Add(Ui.T(Catalog.Leaf(cat), 15, "#F2F2F2", FontWeights.SemiBold));
+            var subs = SubfoldersOf(p, cat).Count;
+            tx.Children.Add(Ui.Muted(Ui.Plural(docs.Count, "documento", "documentos") + (subs > 0 ? " · " + Ui.Plural(subs, "subpasta", "subpastas") : ""), 12.5));
             top.Children.Add(tx);
             g.Children.Add(top);
             int alert = Store.Index.Settings.AlertDays;
@@ -249,34 +251,61 @@ namespace Arca
 
         FrameworkElement FolderView(string key)
         {
-            var parts = key.Split('|');
-            var p = Store.PersonById(parts[0]);
-            var cat = parts.Length > 1 ? parts[1] : Catalog.Outros;
+            var bar = key.IndexOf('|');
+            var p = Store.PersonById(bar < 0 ? key : key.Substring(0, bar));
+            var cat = bar < 0 ? Catalog.Outros : key.Substring(bar + 1);
             if (p == null) return AllView(null);
             var docs = Store.Index.Docs.Where(d => d.PersonId == p.Id && d.Category == cat).ToList();
+            var all = Store.Index.Docs.Where(d => d.PersonId == p.Id && Catalog.Under(d.Category, cat)).ToList();
             var root = new StackPanel();
+
+            // caminho: Kevin › Veículos › Moto
             var crumb = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
-            var pl = new Button { Style = (Style)FindResource("IconBtn"), Width = double.NaN, Height = 22, Padding = new Thickness(4, 0, 4, 0), Content = Ui.Muted(p.Name, 12.5) };
-            pl.Click += (_, __) => Go("pessoa:" + p.Id);
-            crumb.Children.Add(pl);
+            Button Crumb(string text, string page)
+            {
+                var b = new Button { Style = (Style)FindResource("IconBtn"), Width = double.NaN, Height = 22, Padding = new Thickness(4, 0, 4, 0), Content = Ui.Muted(text, 12.5), Cursor = System.Windows.Input.Cursors.Hand };
+                b.Click += (_, __) => Go(page);
+                return b;
+            }
+            crumb.Children.Add(Crumb(p.Name, "pessoa:" + p.Id));
+            var segs = cat.Split('/');
+            for (int i = 0; i < segs.Length - 1; i++)
+            {
+                crumb.Children.Add(Ui.Glyph("direita", "#7A7A7A", 10));
+                crumb.Children.Add(Crumb(segs[i], "pasta:" + p.Id + "|" + string.Join("/", segs.Take(i + 1))));
+            }
             crumb.Children.Add(Ui.Glyph("direita", "#7A7A7A", 10));
             root.Children.Add(crumb);
+
             var left = new StackPanel { Orientation = Orientation.Horizontal };
             left.Children.Add(Ui.CategoryTile(cat, 34));
-            var t = Ui.Title(cat); t.Margin = new Thickness(12, 0, 0, 0); t.VerticalAlignment = VerticalAlignment.Center;
+            var t = Ui.Title(Catalog.Leaf(cat)); t.Margin = new Thickness(12, 0, 0, 0); t.VerticalAlignment = VerticalAlignment.Center;
             left.Children.Add(t);
             var ren = Ui.IconButton("lapis", "Renomear pasta", (_, __) => RenameCategory(p, cat));
             ren.Margin = new Thickness(6, 0, 0, 0); ren.VerticalAlignment = VerticalAlignment.Center;
             left.Children.Add(ren);
             root.Children.Add(HeaderRow(left,
+                Ui.Button("Nova subpasta", "pasta", false, (_, __) => NewSubfolder(p, cat)),
                 Ui.Button("Adicionar", "mais", false, (_, __) => PickFiles(p.Id, cat)),
-                Ui.Button("Baixar pasta (.zip)", "zip", false, (_, __) => ExportZip(docs, "Arca-" + p.Name + "-" + cat, false))));
+                Ui.Button("Baixar (.zip)", "zip", false, (_, __) => ExportZip(all, "Arca-" + p.Name + "-" + Catalog.Leaf(cat), false))));
+
+            var subs = SubfoldersOf(p, cat);
+            if (subs.Count > 0)
+            {
+                root.Children.Add(Section("Pastas"));
+                var grid = new UniformGrid { Columns = 4 };
+                foreach (var sc in subs) grid.Children.Add(FolderCard(p, sc, Store.Index.Docs.Where(d => d.PersonId == p.Id && Catalog.Under(d.Category, sc)).ToList()));
+                root.Children.Add(grid);
+            }
 
             if (docs.Count == 0)
             {
-                var e = Ui.Muted("Nenhum documento aqui ainda. Arraste arquivos para esta janela ou use Adicionar.", 13);
-                e.Margin = new Thickness(2, 28, 0, 0);
-                root.Children.Add(e);
+                if (subs.Count == 0)
+                {
+                    var e = Ui.Muted("Nenhum documento aqui ainda. Arraste arquivos para esta janela ou use Adicionar.", 13);
+                    e.Margin = new Thickness(2, 28, 0, 0);
+                    root.Children.Add(e);
+                }
                 return Page(root);
             }
             int alert = Store.Index.Settings.AlertDays;
@@ -633,12 +662,12 @@ namespace Arca
                 {
                     head.Children.Add(Ui.Glyph("pessoa", "#B8B8B8", 16));
                     var h = Ui.T("Sem dono definido", 14.5, "#D0D0D0", FontWeights.SemiBold); h.Margin = new Thickness(8, 0, 0, 0); head.Children.Add(h);
-                    var hc = Ui.Muted($" · {g.Key.Category}", 12.5); head.Children.Add(hc);
+                    var hc = Ui.Muted($" · {Catalog.Disp(g.Key.Category)}", 12.5); head.Children.Add(hc);
                 }
                 else
                 {
                     head.Children.Add(Ui.Glyph(ci.Glyph, ci.Color, 16));
-                    var h = Ui.T($"{g.Key.Person.Name}  ›  {g.Key.Category}", 14.5, "#D0D0D0", FontWeights.SemiBold); h.Margin = new Thickness(8, 0, 0, 0); head.Children.Add(h);
+                    var h = Ui.T($"{g.Key.Person.Name}  ›  {Catalog.Disp(g.Key.Category)}", 14.5, "#D0D0D0", FontWeights.SemiBold); h.Margin = new Thickness(8, 0, 0, 0); head.Children.Add(h);
                 }
                 var cnt = Ui.Muted($" · {g.Count()}", 12.5); cnt.Margin = new Thickness(4, 0, 0, 0); head.Children.Add(cnt);
                 root.Children.Add(head);
@@ -702,15 +731,15 @@ namespace Arca
                 var opts = new List<(Person, string)>();
                 foreach (var p in people)
                 {
-                    var cats = Store.Index.Docs.Where(d => d.PersonId == p.Id).Select(d => d.Category)
-                        .Concat(all.Where(x => x.Person == p).Select(x => x.Category)).Append(f.Category).Distinct().OrderBy(Catalog.CategoryOrder);
+                    var cats = AllFoldersOf(p)
+                        .Concat(all.Where(x => x.Person == p).Select(x => x.Category)).Append(f.Category).Distinct().OrderBy(c => Catalog.CategoryOrder(Catalog.Top(c))).ThenBy(c => c);
                     foreach (var c in cats) opts.Add((p, c));
                 }
-                foreach (var (p, c) in opts.Take(14))
+                foreach (var (p, c) in opts.Take(20))
                 {
                     var ci = Catalog.Category(c);
                     bool cur = f.Person == p && f.Category == c;
-                    m.Items.Add(Ui.Item($"{p.Name} › {c}", ci.Glyph, () => { f.Person = p; f.Category = c; f.Selected = true; cb.IsChecked = true; destText.Text = Dest(f); changed(); }, ci.Color));
+                    m.Items.Add(Ui.Item($"{p.Name} › {Catalog.Disp(c)}", ci.Glyph, () => { f.Person = p; f.Category = c; f.Selected = true; cb.IsChecked = true; destText.Text = Dest(f); changed(); }, ci.Color));
                     if (cur) ((MenuItem)m.Items[^1]).FontWeight = FontWeights.SemiBold;
                 }
                 if (opts.Count > 0) m.Items.Add(new Separator());
@@ -731,7 +760,7 @@ namespace Arca
             return card;
         }
 
-        static string Dest(Found f) => f.Person == null ? "Escolher pasta" : $"{f.Person.Name} › {f.Category}";
+        static string Dest(Found f) => f.Person == null ? "Escolher pasta" : $"{f.Person.Name} › {Catalog.Disp(f.Category)}";
 
         // ---------------- guardar ----------------
 

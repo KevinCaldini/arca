@@ -220,7 +220,7 @@ namespace Arca
             {
                 foreach (var d in docs)
                 {
-                    var folder = SafeName(d.Category ?? Catalog.Outros);
+                    var folder = string.Join("/", (d.Category ?? Catalog.Outros).Split('/').Select(SafeName));
                     if (withPerson) folder = SafeName(PersonName(d.PersonId)) + "/" + folder;
                     var name = SafeName(d.Name);
                     var entry = folder + "/" + name;

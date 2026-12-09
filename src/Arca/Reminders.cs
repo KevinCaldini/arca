@@ -67,7 +67,7 @@ namespace Arca
                           : left == 0 ? $"{nm} vence hoje"
                           : first.ExpiryKind == "garantia" ? $"Garantia de {nm} acaba {WhenText(first)}"
                           : $"{nm} vence {WhenText(first)}";
-                    body = $"{Pn(first.PersonId)} › {first.Category} · {first.Expiry:dd/MM/yyyy}";
+                    body = $"{Pn(first.PersonId)} › {Catalog.Disp(first.Category)} · {first.Expiry:dd/MM/yyyy}";
                 }
                 else
                 {

@@ -64,7 +64,24 @@ namespace Arca
 
         public static KindInfo Kind(string key) => Kinds.FirstOrDefault(k => k.Key == key) ?? Kinds[^1];
 
-        public static CategoryInfo Category(string name) =>
+        // subpastas: "Veículos/Moto" = pasta Moto dentro de Veículos
+        public static string Top(string cat) => (cat ?? Outros).Split('/')[0];
+        public static string Leaf(string cat) { var p = (cat ?? Outros).Split('/'); return p[^1]; }
+        public static string Disp(string cat) => (cat ?? Outros).Replace("/", " › ");
+        public static bool Under(string docCat, string cat) => docCat == cat || (docCat != null && docCat.StartsWith(cat + "/"));
+        public static string CleanName(string name) => name.Replace('/', '-').Replace('\\', '-').Replace('|', '-').Trim();
+
+        public static CategoryInfo Category(string name)
+        {
+            if (name != null && name.Contains('/'))
+            {
+                var top = Category(Top(name));
+                return new CategoryInfo { Name = name, Glyph = "pasta", Color = top.Color };
+            }
+            return CategoryBase(name);
+        }
+
+        static CategoryInfo CategoryBase(string name) =>
             Categories.FirstOrDefault(c => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase))
             ?? new CategoryInfo { Name = name, Glyph = "pasta", Color = "#F2B532" };
 
