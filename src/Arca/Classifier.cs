@@ -291,7 +291,7 @@ namespace Arca
         // ---------------- nomes de pessoas ----------------
 
         static readonly Regex NameLabelRe = new(
-            @"(?im)(?:^|[\s:])(nome(?: civil| do titular| completo| do segurado| do paciente)?|titular|pagador|sacado|cliente|destinat[aá]rio|contratante|locat[aá]ri[oa]|outorgante|segurad[oa]|propriet[aá]ri[oa]|paciente|declarante|funcion[aá]ri[oa]|empregad[oa]|portador|comprador|adquirente)(?![A-Za-zÀ-ÿ])\s*[:\-–]?\s*(?:\r?\n\s*)?([A-Za-zÀ-ÿ'´ ]{5,70})",
+            @"(?im)(?:^|[\s:])(nome do alun[oa]|nome do estudante|nome(?: civil| do titular| completo| do segurado| do paciente)?|titular|pagador|sacado|cliente|destinat[aá]rio|contratante|locat[aá]ri[oa]|outorgante|segurad[oa]|propriet[aá]ri[oa]|paciente|declarante|funcion[aá]ri[oa]|empregad[oa]|portador|comprador|adquirente|alun[oa]\(a\)|alun[oa]|estudante|certificamos que|certifica que|declaramos que|atestamos que)(?![A-Za-zÀ-ÿ])\s*[:\-–]?\s*(?:\r?\n\s*)?([A-Za-zÀ-ÿ'´ ]{5,70})",
             RegexOptions.Compiled);
 
         static readonly HashSet<string> Stop = new(StringComparer.Ordinal)
@@ -308,7 +308,8 @@ namespace Arca
         static readonly HashSet<string> StrongLabels = new()
         {
             "nome", "nome civil", "nome do titular", "nome completo", "nome do segurado", "nome do paciente",
-            "titular", "pagador", "sacado", "paciente", "segurado", "segurada", "destinatario", "declarante"
+            "titular", "pagador", "sacado", "paciente", "segurado", "segurada", "destinatario", "declarante",
+            "nome do aluno", "nome do aluna", "aluno", "aluna", "aluno(a)", "nome do estudante", "certificamos que", "certifica que"
         };
 
         static readonly HashSet<string> NotName = new()
@@ -361,6 +362,36 @@ namespace Arca
                 return TitleIfUpper(name);
             }
             return null;
+        }
+
+        /// <summary>Quem do cofre aparece escrito no texto: primeiro e último nome perto um do outro (ou só o primeiro, se for único).</summary>
+        public static string FindMention(string text, List<(string id, string first, string last)> idx)
+        {
+            if (string.IsNullOrEmpty(text) || idx.Count == 0) return null;
+            var nt = Classifier.Norm(text);
+            if (nt.Length > 20000) nt = nt.Substring(0, 20000);
+            var hits = new Dictionary<string, int>();
+            foreach (var (id, first, last) in idx)
+            {
+                foreach (Match m in Regex.Matches(nt, @"(?<![a-z])" + Regex.Escape(first) + @"(?![a-z])"))
+                {
+                    int score = 1;
+                    if (last != null)
+                    {
+                        var win = nt.Substring(m.Index, Math.Min(70, nt.Length - m.Index));
+                        if (Regex.IsMatch(win, @"(?<![a-z])" + Regex.Escape(last) + @"(?![a-z])")) score = 3; else continue;
+                    }
+                    else if (idx.Count(x => x.first == first && x.id != id) > 0) continue;   // primeiro nome repetido entre pessoas
+                    hits[id] = Math.Max(hits.TryGetValue(id, out var v) ? v : 0, score);
+                }
+            }
+            if (hits.Count == 0) return null;
+            // o nome da conta do Windows costuma ser a mesma pessoa já cadastrada
+            if (hits.Count > 1 && hits.ContainsKey("me")) hits.Remove("me");
+            var best = hits.OrderByDescending(h => h.Value).First();
+            // dois nomes completos diferentes no mesmo documento: não chuta
+            if (hits.Count(h => h.Value == best.Value) > 1) return null;
+            return best.Key;
         }
 
         public static string TitleIfUpper(string s)

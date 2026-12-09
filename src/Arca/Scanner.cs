@@ -14,6 +14,8 @@ namespace Arca
     public sealed class Found
     {
         public string Path, Name, FileName, Root, Kind, Category, PersonName, Relation, ExpiryKind, Info, Hash;
+        /// <summary>Pessoa do cofre cujo nome aparece escrito no documento (Id), ou "me" para o nome da conta do Windows.</summary>
+        public string MentionId;
         public bool StrongName;
         public DateTime? Expiry;
         public DateTime FileDate;
@@ -136,6 +138,7 @@ namespace Arca
         {
             var known = new HashSet<string>(Store.Index.Docs.Select(d => d.Hash).Where(h => h != null));
             Namer.SetKnownNames(Store.Index.People.Select(p => p.Name).Append(People.WindowsDisplayName()));
+            var nameIndex = People.NameIndex();
             var picturesRoot = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
             List<(string file, string root)> list;
             bool manual = files != null;
@@ -168,8 +171,10 @@ namespace Arca
                     if (r == null) return;
                     var hash = Store.HashFile(path);
                     if (known.Contains(hash)) return;
+                    var mention = People.FindMention(text, nameIndex);
                     var f = new Found
                     {
+                        MentionId = mention,
                         Path = path, FileName = fi.Name, Name = r.Title != null && Store.Index.Settings.AutoName ? r.Title + fi.Extension.ToLowerInvariant() : fi.Name, Root = root, Kind = r.Kind, Category = r.Category, PersonName = r.PersonName, StrongName = r.StrongName,
                         Relation = Classifier.RelationFromPath(path, root), Expiry = r.Expiry, ExpiryKind = r.ExpiryKind, Info = r.Info,
                         Hash = hash, Size = fi.Length, FileDate = fi.LastWriteTime, Selected = true
@@ -240,7 +245,9 @@ namespace Arca
             var winName = WindowsDisplayName();
             var winKey = string.IsNullOrWhiteSpace(winName) ? null : Classifier.NameKey(winName);
 
-            Person ByKey(string key) => All().FirstOrDefault(p => p.Aliases.Any(a => Same(a, key)));
+            Person ByKey(string key) => All().FirstOrDefault(p => p.Aliases.Any(a => Same(a, key)))
+                // pessoa já criada só com o primeiro nome ("Kevin")
+                ?? All().FirstOrDefault(p => p.Relation == null && Classifier.Norm(p.Name) == key.Split(' ')[0]);
 
             Person ByRelation(string rel)
             {
@@ -261,12 +268,24 @@ namespace Arca
                 }
             }
 
+            // 2a) nome de alguém do cofre escrito em qualquer parte do documento ("Certificamos que KEVIN NOBRE CALDINI...")
+            foreach (var f in found.Where(f => f.Person == null && f.MentionId != null))
+            {
+                if (f.MentionId == "me")
+                {
+                    if (me == null && winName != null) { me = new Person { Name = FirstName(Classifier.TitleIfUpper(winName)), IsMe = true }; if (winKey != null) me.Aliases.Add(winKey); temp.Add(me); }
+                    f.Person = me;
+                }
+                else f.Person = people.FirstOrDefault(p => p.Id == f.MentionId);
+            }
+
             // 2) nome escrito no documento
             foreach (var f in found.Where(f => f.Person == null && f.PersonName != null))
             {
                 var key = Classifier.NameKey(f.PersonName);
                 if (!key.Contains(' ')) continue;
                 var p = ByKey(key);
+                if (p != null && !p.Aliases.Contains(key)) p.Aliases.Add(key);
                 if (p == null && winKey != null && Same(key, winKey))
                 {
                     p = me;
@@ -296,7 +315,42 @@ namespace Arca
             foreach (var f in found.Where(f => f.Person != null && f.Category == Catalog.Carro))
                 if (Store.Index.Docs.Any(d => d.PersonId == f.Person.Id && d.Category == Catalog.CarroAntigo)) f.Category = Catalog.CarroAntigo;
 
-            // sem dono: fica desmarcado até escolher a pasta
+            // 4) pasta que a pessoa já usa para esse tipo (se você moveu os certificados para "Educação/Cursos", os novos vão para lá)
+            foreach (var f in found.Where(f => f.Person != null && people.Contains(f.Person)))
+            {
+                var used = Store.Index.Docs.Where(d => d.PersonId == f.Person.Id && d.Kind == f.Kind && d.Category != null)
+                    .GroupBy(d => d.Category).OrderByDescending(g => g.Count()).FirstOrDefault();
+                if (used != null) f.Category = used.Key;
+            }
         }
+
+        /// <summary>Nomes do cofre para procurar dentro do texto: (id da pessoa ou "me", primeiro nome, último nome).</summary>
+        public static List<(string id, string first, string last)> NameIndex()
+        {
+            var l = new List<(string, string, string)>();
+            void Add(string id, string full)
+            {
+                var k = Classifier.NameKey(full ?? "");
+                if (k.Length < 3) return;
+                var p = k.Split(' ');
+                if (p[0].Length < 3) return;
+                l.Add((id, p[0], p.Length > 1 ? p[^1] : null));
+            }
+            foreach (var p in Store.Index.People)
+            {
+                if (p.Relation != null && p.Aliases.Count == 0) continue;   // "Pai" não é nome
+                foreach (var a in p.Aliases) Add(p.Id, a);
+                Add(p.Id, p.Name);
+            }
+            var win = WindowsDisplayName();
+            if (!string.IsNullOrWhiteSpace(win) && win.Contains(' '))
+            {
+                var me = Store.Index.People.FirstOrDefault(p => p.IsMe);
+                Add(me?.Id ?? "me", win);
+            }
+            return l;
+        }
+
+        public static string FindMention(string text, List<(string id, string first, string last)> idx) => Classifier.FindMention(text, idx);
     }
 }

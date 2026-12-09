@@ -63,6 +63,8 @@ namespace Arca
         public bool AutoNamedOld { get; set; }
         /// <summary>Já passou pela regra nova de nomes (o que é, assunto e de onde vem).</summary>
         public bool AutoNamedV2 { get; set; }
+        /// <summary>Documentos sem dono já foram relidos procurando o nome de alguém do cofre.</summary>
+        public bool OwnersChecked { get; set; }
     }
 
     public sealed class VaultIndex

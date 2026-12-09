@@ -869,7 +869,8 @@ namespace Arca
             cb.Checked += (_, __) => { f.Selected = true; changed(); };
             cb.Unchecked += (_, __) => { f.Selected = false; changed(); };
             var card = new Button { Content = g, Style = (Style)FindResource("CardBtn"), Margin = new Thickness(0, 0, 0, 5), Padding = new Thickness(12, 9, 10, 9) };
-            card.Click += (_, __) => cb.IsChecked = !(cb.IsChecked == true);
+            // o clique do próprio quadradinho (ou de outro botão da linha) sobe até aqui: só o clique no cartão alterna
+            card.Click += (_, e) => { if (e.OriginalSource == card) cb.IsChecked = !(cb.IsChecked == true); };
             card.MouseDoubleClick += (_, e) => { try { Process.Start(new ProcessStartInfo(f.Path) { UseShellExecute = true }); } catch { } e.Handled = true; };
             card.ToolTip = f.Path;
             return card;
@@ -952,9 +953,11 @@ namespace Arca
             if (_naming || !Store.IsOpen) return;
             _naming = true;
             var idx = Store.Index;
-            var docs = idx.Docs.Where(d => !d.ManualName && (all || d.OriginalName == null)).ToList();
+            bool naming = idx.Settings.AutoName || visible;
+            var docs = idx.Docs.Where(d => (naming && !d.ManualName && (all || d.OriginalName == null)) || Store.PersonById(d.PersonId) == null).ToList();
+            var nameIndex = People.NameIndex();
             Namer.SetKnownNames(idx.People.Select(p => p.Name).Append(People.WindowsDisplayName()));
-            int changed = 0;
+            int changed = 0, owners = 0;
             bool complete = true;
             TextBlock label = null;
             if (visible)
@@ -970,7 +973,7 @@ namespace Arca
                     i++;
                     if (!Store.IsOpen || Store.Index != idx) { complete = false; break; }
                     if (label != null) label.Text = $"{i} de {docs.Count}";
-                    string title = null, newKind = null;
+                    string title = null, newKind = null, mention = null;
                     try
                     {
                         var tmp = Store.ExtractToTemp(d);
@@ -983,18 +986,33 @@ namespace Arca
                         {
                             var text = await TextReader.ReadAsync(tmp, true);
                             try { File.Delete(tmp); } catch { }
-                            if (string.IsNullOrWhiteSpace(text)) return ((string)null, (string)null);
+                            if (string.IsNullOrWhiteSpace(text)) return ((string)null, (string)null, (string)null);
                             // relê o tipo também (um histórico salvo como certificado volta a ser histórico)
                             var r = manualKind ? null : Classifier.Classify(fname, text, "");
                             var k = r?.Kind ?? kind;
-                            return (Namer.Build(k, text, fname, pname), k);
+                            return (Namer.Build(k, text, fname, pname), k, pid == null || Store.PersonById(pid) == null ? People.FindMention(text, nameIndex) : null);
                         });
                         title = res.Item1;
                         newKind = res.Item2;
+                        mention = res.Item3;
                     }
                     catch (Exception ex) { Log.Write("nome automático: " + ex.GetType().Name); }
                     if (!Store.IsOpen || Store.Index != idx) { complete = false; break; }
-                    if (!idx.Docs.Contains(d) || d.ManualName) continue;
+                    if (!idx.Docs.Contains(d)) continue;
+                    // sem dono, mas com o nome de alguém do cofre escrito no documento
+                    if (mention != null && Store.PersonById(d.PersonId) == null)
+                    {
+                        var owner = mention == "me" ? idx.People.FirstOrDefault(p => p.IsMe) : Store.PersonById(mention);
+                        if (owner != null)
+                        {
+                            d.PersonId = owner.Id;
+                            var used = idx.Docs.Where(x => x != d && x.PersonId == owner.Id && x.Kind == d.Kind && x.Category != null).GroupBy(x => x.Category).OrderByDescending(g => g.Count()).FirstOrDefault();
+                            if (used != null) d.Category = used.Key;
+                            d.Name = Store.UniqueName(Path.GetFileNameWithoutExtension(d.Name), Path.GetExtension(d.Name), d.PersonId, d.Category, d);
+                            owners++;
+                        }
+                    }
+                    if (d.ManualName || !naming) continue;
                     d.OriginalName ??= d.Name;
                     bool kindChanged = false;
                     if (newKind != null && newKind != d.Kind && !d.ManualKind && newKind != "outro") { d.Kind = newKind; kindChanged = true; }
@@ -1006,7 +1024,8 @@ namespace Arca
                 if (complete && Store.IsOpen && Store.Index == idx)
                 {
                     idx.Settings.AutoNamedOld = true;
-                    idx.Settings.AutoNamedV2 = true;
+                    if (naming) idx.Settings.AutoNamedV2 = true;
+                    idx.Settings.OwnersChecked = true;
                     Store.Save();
                 }
             }
@@ -1017,9 +1036,13 @@ namespace Arca
             }
             if (!Store.IsOpen || Store.Index != idx) return;
             if (!_busy) Refresh();
-            if (changed > 0 && Overlay.Visibility != Visibility.Visible)
-                Info(Ui.Plural(changed, "documento ganhou nome novo", "documentos ganharam nome novo"),
-                    "Os nomes agora dizem o que é cada documento, pelo que está escrito nele. Se algum não ficou bom, clique com o botão direito nele e escolha \"Voltar ao nome original\".");
+            if ((changed > 0 || owners > 0) && Overlay.Visibility != Visibility.Visible)
+            {
+                var parts = new List<string>();
+                if (owners > 0) parts.Add(Ui.Plural(owners, "documento sem dono foi para a pasta da pessoa", "documentos sem dono foram para a pasta da pessoa") + " cujo nome aparece escrito nele.");
+                if (changed > 0) parts.Add("Os nomes agora dizem o que é cada documento, pelo que está escrito nele. Se algum não ficou bom, clique com o botão direito nele e escolha \"Voltar ao nome original\".");
+                Info(owners > 0 && changed == 0 ? "Documentos organizados" : Ui.Plural(changed + owners, "documento atualizado", "documentos atualizados"), string.Join("\n\n", parts));
+            }
             else if (visible)
                 Info("Nomes em dia", "Nenhum documento precisou de nome novo.");
         }
