@@ -67,6 +67,8 @@ namespace Arca
         public List<Person> People { get; set; } = new();
         public List<Doc> Docs { get; set; } = new();
         public VaultSettings Settings { get; set; } = new();
+        /// <summary>Tipos de documento criados ou editados à mão (nome e cor).</summary>
+        public List<Catalog.KindEdit> Kinds { get; set; } = new();
     }
 
     /// <summary>
@@ -91,6 +93,8 @@ namespace Arca
             Directory.CreateDirectory(FilesDir);
             _key = LoadKey();
             Index = ReadIndex(_key) ?? new VaultIndex();
+            Index.Kinds ??= new();
+            Catalog.Custom = Index.Kinds;
             // limpeza: pessoas com nome que não é nome ("O", "Ou") viram "Sem dono"
             var bad = Index.People.Where(p => !p.IsMe && p.Relation == null && Classifier.IsBadPersonName(p.Name)).ToList();
             if (bad.Count > 0)
@@ -118,7 +122,9 @@ namespace Arca
             key = null;
             if (!File.Exists(KeyPath) || !File.Exists(IndexPath)) return null;
             key = LoadKey();
-            return ReadIndex(key);
+            var idx = ReadIndex(key);
+            if (idx != null) Catalog.Custom = idx.Kinds ?? new();
+            return idx;
         }
 
         public static void SaveIndexWith(byte[] key, VaultIndex idx)

@@ -97,8 +97,9 @@ namespace Arca
             var b = new Button { Content = g, Style = (Style)FindResource("CardBtn"), Margin = new Thickness(0, 0, 0, 5), Padding = new Thickness(12, 9, 10, 9), Cursor = System.Windows.Input.Cursors.Hand };
             b.MouseEnter += (_, __) => { acts.Visibility = Visibility.Visible; info.Visibility = Visibility.Hidden; };
             b.MouseLeave += (_, __) => { acts.Visibility = Visibility.Collapsed; info.Visibility = Visibility.Visible; };
-            b.Click += (_, __) => OpenDoc(d);
+            b.Click += (_, __) => { if (_dragged) { _dragged = false; return; } OpenDoc(d); };
             b.ContextMenu = DocMenu(d);
+            MakeDraggable(b, d);
             return b;
         }
 
@@ -118,6 +119,7 @@ namespace Arca
                     d.Name = Store.UniqueName(Path.GetFileNameWithoutExtension(d.OriginalName), Path.GetExtension(d.OriginalName), d.PersonId, d.Category, d);
                     d.ManualName = true; Store.Save(); Refresh();
                 }));
+            m.Items.Add(Ui.Item("Tipo do documento…", "notas", () => ChooseKind(d)));
             m.Items.Add(Ui.Item("Definir vencimento…", "calendario", () => AskDate(d)));
             if (d.Expiry != null)
                 m.Items.Add(Ui.Item(d.Dismissed ? "Voltar a avisar" : "Não avisar mais", d.Dismissed ? "sino" : "sinoOff", () => { d.Dismissed = !d.Dismissed; Store.Save(); Refresh(); }));
@@ -154,6 +156,74 @@ namespace Arca
                 if (!Store.Index.People.Contains(p)) Store.Index.People.Add(p);
                 d.PersonId = p.Id; d.Category = cat; Store.Save(); Refresh();
             });
+        }
+
+        // ---------------- arrastar documento para outra pasta ----------------
+
+        const string DragFormat = "ArcaDoc";
+        bool _dragged;
+
+        void MakeDraggable(Button b, Doc d)
+        {
+            Point? start = null;
+            b.PreviewMouseLeftButtonDown += (_, e) => start = e.GetPosition(this);
+            b.PreviewMouseLeftButtonUp += (_, __) => start = null;
+            b.PreviewMouseMove += (_, e) =>
+            {
+                if (start == null || e.LeftButton != System.Windows.Input.MouseButtonState.Pressed || _busy) return;
+                var pos = e.GetPosition(this);
+                if (Math.Abs(pos.X - start.Value.X) < SystemParameters.MinimumHorizontalDragDistance * 2 &&
+                    Math.Abs(pos.Y - start.Value.Y) < SystemParameters.MinimumVerticalDragDistance * 2) return;
+                start = null;
+                _dragged = true;
+                b.ReleaseMouseCapture();
+                b.Opacity = 0.5;
+                try { DragDrop.DoDragDrop(b, new DataObject(DragFormat, d.Id), DragDropEffects.Move); }
+                finally { b.Opacity = 1; }
+                // o clique que vem depois do arrasto não abre o documento
+                Dispatcher.BeginInvoke(new Action(() => _dragged = false), DispatcherPriority.Input);
+            };
+        }
+
+        /// <summary>Pasta que aceita documento arrastado (e arquivos soltos do Windows). Pessoa não aceita: só pastas.</summary>
+        void MakeDropTarget(Button b, Person p, string cat)
+        {
+            b.AllowDrop = true;
+            object oldTag = null;
+            bool lit = false;
+            bool Accepts(DragEventArgs e) =>
+                Store.IsOpen && !_busy && (e.Data.GetDataPresent(DragFormat) || e.Data.GetDataPresent(DataFormats.FileDrop));
+            void Light(bool on)
+            {
+                if (on == lit) return;
+                lit = on;
+                if (on) { oldTag = b.Tag; b.Tag = "drop"; } else b.Tag = oldTag;
+            }
+            b.DragEnter += (_, e) => { var ok = Accepts(e); e.Effects = ok ? (e.Data.GetDataPresent(DragFormat) ? DragDropEffects.Move : DragDropEffects.Copy) : DragDropEffects.None; Light(ok); e.Handled = true; };
+            b.DragOver += (_, e) => { var ok = Accepts(e); e.Effects = ok ? (e.Data.GetDataPresent(DragFormat) ? DragDropEffects.Move : DragDropEffects.Copy) : DragDropEffects.None; Light(ok); e.Handled = true; };
+            b.DragLeave += (_, e) => { Light(false); e.Handled = true; };
+            b.Drop += (_, e) =>
+            {
+                Light(false);
+                e.Handled = true;
+                if (!Accepts(e)) return;
+                if (e.Data.GetDataPresent(DragFormat))
+                {
+                    var id = e.Data.GetData(DragFormat) as string;
+                    var d = Store.Index.Docs.FirstOrDefault(x => x.Id == id);
+                    if (d == null || (d.PersonId == p.Id && d.Category == cat)) return;
+                    if (!Store.Index.People.Contains(p)) Store.Index.People.Add(p);
+                    d.Name = Store.UniqueName(Path.GetFileNameWithoutExtension(d.Name), Path.GetExtension(d.Name), p.Id, cat, d);
+                    d.PersonId = p.Id; d.Category = cat;
+                    Store.Save();
+                    Dispatcher.BeginInvoke(new Action(Refresh), DispatcherPriority.Background);
+                }
+                else
+                {
+                    var files = ((string[])e.Data.GetData(DataFormats.FileDrop)).Where(File.Exists).ToList();
+                    if (files.Count > 0) _ = AddFilesAsync(files, p.Id, cat);
+                }
+            };
         }
 
         // ---------------- Tudo / pessoa ----------------
@@ -251,6 +321,7 @@ namespace Arca
             var b = new Button { Content = g, Style = (Style)FindResource("CardBtn"), Margin = new Thickness(0, 0, 8, 8), Height = 92 };
             b.Click += (_, __) => Go("pasta:" + p.Id + "|" + cat);
             b.ContextMenu = CategoryMenu(p, cat);
+            MakeDropTarget(b, p, cat);
             return b;
         }
 

@@ -128,6 +128,114 @@ namespace Arca
             Dispatcher.BeginInvoke(new Action(() => { tb.Focus(); tb.SelectAll(); }), System.Windows.Threading.DispatcherPriority.Input);
         }
 
+        /// <summary>Escolher o tipo do documento (CPF, Certidão...), criar um tipo novo ou editar nome e cor.</summary>
+        void ChooseKind(Doc d)
+        {
+            string sel = d.Kind;
+            var grid = new System.Windows.Controls.Primitives.UniformGrid { Columns = 2 };
+            void Build()
+            {
+                grid.Children.Clear();
+                foreach (var k in Catalog.AllKinds().OrderBy(k => k.Key == "outro").ThenBy(k => k.Label, StringComparer.CurrentCulture))
+                {
+                    var key = k.Key;
+                    var g = new Grid { Margin = new Thickness(10, 0, 2, 0) };
+                    g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                    g.ColumnDefinitions.Add(new ColumnDefinition());
+                    g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                    g.Children.Add(Ui.Glyph(k.Glyph, k.Color, 15));
+                    var t = Ui.T(k.Label, 12.5); t.Margin = new Thickness(10, 0, 6, 0); Grid.SetColumn(t, 1); g.Children.Add(t);
+                    var edit = Ui.IconButton("lapis", "Editar nome e cor", null);
+                    edit.Width = 26; edit.Height = 26; edit.Visibility = Visibility.Hidden;
+                    edit.Click += (_, e) => { e.Handled = true; EditKind(key, nk => { if (nk == null && sel == key) sel = "outro"; ChooseKindReopen(d, sel); }); };
+                    Grid.SetColumn(edit, 2); g.Children.Add(edit);
+                    var b = new Button { Style = (Style)FindResource("NavBtn"), Height = 32, Content = g, Tag = key == sel ? "sel" : null, Margin = new Thickness(0, 0, 4, 2), HorizontalContentAlignment = HorizontalAlignment.Stretch };
+                    b.MouseEnter += (_, __) => edit.Visibility = Visibility.Visible;
+                    b.MouseLeave += (_, __) => edit.Visibility = Visibility.Hidden;
+                    b.Click += (_, __) => { sel = key; Build(); };
+                    grid.Children.Add(b);
+                }
+            }
+            Build();
+            ShowDialog(new ScrollViewer { Content = grid, MaxHeight = 380 }, "Tipo do documento", 520, null, "notas",
+                DialogButton("Salvar", true, () => { if (d.Kind != sel) { d.Kind = sel; Store.Save(); Refresh(); } }),
+                DialogButton("Novo tipo", false, () => EditKind(null, nk => ChooseKindReopen(d, nk ?? sel))),
+                DialogButton("Cancelar", false, null));
+        }
+
+
+        void ChooseKindReopen(Doc d, string sel)
+        {
+            var old = d.Kind;
+            d.Kind = sel;      // só para abrir já marcado; salva só no "Salvar"
+            ChooseKind(d);
+            d.Kind = old;
+            Refresh();
+        }
+
+        /// <summary>Criar (key null) ou editar um tipo: nome e uma das cores da paleta.</summary>
+        void EditKind(string key, Action<string> done)
+        {
+            var cur = key == null ? null : Catalog.Kind(key);
+            string color = cur?.Color ?? Catalog.Palette[0];
+            var sp = new StackPanel();
+            var l = Ui.Muted("Nome", 12); l.Margin = new Thickness(0, 0, 0, 6); sp.Children.Add(l);
+            var tb = new TextBox { Style = (Style)FindResource("Box"), Text = cur?.Label ?? "" };
+            sp.Children.Add(tb);
+            var l2 = Ui.Muted("Cor", 12); l2.Margin = new Thickness(0, 16, 0, 8); sp.Children.Add(l2);
+            var pal = new System.Windows.Controls.Primitives.UniformGrid { Columns = 10, HorizontalAlignment = HorizontalAlignment.Left };
+            void BuildPal()
+            {
+                pal.Children.Clear();
+                foreach (var c in Catalog.Palette)
+                {
+                    var cc = c;
+                    bool on = string.Equals(c, color, StringComparison.OrdinalIgnoreCase);
+                    var dot = new Border { Width = 24, Height = 24, CornerRadius = new CornerRadius(12), Background = Ui.B(c) };
+                    var ring = new Border { Width = 32, Height = 32, CornerRadius = new CornerRadius(16), BorderThickness = new Thickness(2), BorderBrush = on ? Ui.B("#F2F2F2") : Brushes.Transparent, Child = dot };
+                    var b = new Button { Style = (Style)FindResource("IconBtn"), Width = 36, Height = 36, Content = ring, Margin = new Thickness(0, 0, 2, 2), Cursor = Cursors.Hand };
+                    b.Click += (_, __) => { color = cc; BuildPal(); };
+                    pal.Children.Add(b);
+                }
+            }
+            BuildPal();
+            sp.Children.Add(pal);
+
+            void Save()
+            {
+                var name = tb.Text.Trim();
+                if (name.Length == 0) { done(key); return; }
+                var list = Store.Index.Kinds;
+                var k = key;
+                if (k == null)
+                {
+                    // já existe um tipo com esse nome? usa ele
+                    var same = Catalog.AllKinds().FirstOrDefault(x => string.Equals(x.Label, name, StringComparison.CurrentCultureIgnoreCase));
+                    k = same?.Key ?? "u" + Guid.NewGuid().ToString("N").Substring(0, 8);
+                }
+                var e = list.FirstOrDefault(x => x.Key == k);
+                if (e == null) { e = new Catalog.KindEdit { Key = k }; list.Add(e); }
+                e.Label = name; e.Color = color;
+                Store.Save();
+                done(k);
+            }
+            tb.KeyDown += (_, ev) => { if (ev.Key == Key.Enter) { CloseDialog(); Save(); } };
+            var buttons = new List<Button> { DialogButton("Salvar", true, Save) };
+            if (key != null && !Catalog.IsBuiltIn(key))
+                buttons.Add(DialogButton("Excluir tipo", false, () =>
+                {
+                    Store.Index.Kinds.RemoveAll(x => x.Key == key);
+                    foreach (var doc in Store.Index.Docs.Where(x => x.Kind == key)) doc.Kind = "outro";
+                    Store.Save();
+                    done(null);
+                }));
+            else if (key != null && Store.Index.Kinds.Any(x => x.Key == key))
+                buttons.Add(DialogButton("Voltar ao padrão", false, () => { Store.Index.Kinds.RemoveAll(x => x.Key == key); Store.Save(); done(key); }));
+            buttons.Add(DialogButton("Cancelar", false, () => done(key)));
+            ShowDialog(sp, key == null ? "Novo tipo" : "Editar tipo", 440, null, "lapis", buttons.ToArray());
+            Dispatcher.BeginInvoke(new Action(() => { tb.Focus(); tb.SelectAll(); }), System.Windows.Threading.DispatcherPriority.Input);
+        }
+
         /// <summary>Escolher pessoa e pasta (ou criar novas).</summary>
         void ChooseDestination(Person curPerson, string curCat, List<Person> extraPeople, Action<Person, string> done)
         {

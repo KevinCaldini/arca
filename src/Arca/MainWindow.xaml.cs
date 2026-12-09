@@ -296,6 +296,7 @@ namespace Arca
                     var ci = Catalog.Category(cat);
                     var cb = NavItem(ci.Glyph, cat, "pasta:" + p.Id + "|" + cat, Count(docs.Count(d => Catalog.Under(d.Category, cat))), 22, ci.Color, true);
                     cb.ContextMenu = CategoryMenu(p, cat);
+                    MakeDropTarget(cb, p, cat);
                     NavList.Children.Add(cb);
                 }
             }

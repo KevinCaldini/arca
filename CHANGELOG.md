@@ -9,5 +9,7 @@
 - Depois de guardar, pergunta se exclui os originais do Windows (vão para a Lixeira) ou mantém.
 - Dá nome aos documentos pelo que está escrito neles: o que é, um detalhe e o período, como "Seguro da moto – Suhai – 2024", "Conta de luz – Enel – Março 2024" ou "Imposto de renda 2024 (ano-base 2023)". Vale para os novos e para os que já estão no cofre. Dá para voltar ao nome original pelo botão direito.
 - Pastas e pessoas podem ser renomeadas (botão direito ou o lápis ao lado do nome da pasta), e toda pasta pode ter subpastas (botão "Nova subpasta" dentro da pasta).
+- Dá para arrastar um documento e soltar em outra pasta, tanto nas pastas do menu ao lado quanto nos cartões de pasta. Também dá para soltar arquivos do Windows direto numa pasta.
+- O tipo de cada documento (CPF, Certidão, Boleto...) pode ser trocado à mão pelo botão direito, em "Tipo do documento". Dá para criar tipos novos e mudar o nome e a cor de qualquer tipo, escolhendo entre 20 cores.
 - Baixar tudo em .zip, já organizado com as mesmas pastas do cofre. Também dá para baixar uma pasta ou uma pessoa.
 - Tudo fica criptografado e preso à sua conta do Windows. Bloqueia sozinho quando o PC fica parado ou quando o Windows é bloqueado.

@@ -14,6 +14,8 @@ namespace Arca
             public bool Bill;
         }
 
+        public sealed class KindEdit { public string Key { get; set; } public string Label { get; set; } public string Color { get; set; } }
+
         public sealed class CategoryInfo { public string Name, Glyph, Color; }
 
         public const string Pessoais = "Pessoais", Casa = "Casa", Carro = "Veículos", CarroAntigo = "Carro", Seguros = "Seguros", Educacao = "Educação", Viagens = "Viagens", Contas = "Contas",
@@ -62,7 +64,32 @@ namespace Arca
             new() { Key = "outro", Label = "Documento", Glyph = "outro", Color = "#B8B8B8", Category = Outros },
         };
 
-        public static KindInfo Kind(string key) => Kinds.FirstOrDefault(k => k.Key == key) ?? Kinds[^1];
+        /// <summary>Tipos criados ou editados pela pessoa (vem do índice do cofre).</summary>
+        public static List<KindEdit> Custom = new();
+
+        /// <summary>Cores que dá para escolher para um tipo (sem cor personalizada).</summary>
+        public static readonly string[] Palette =
+        {
+            "#4CC2FF", "#22D3EE", "#60A5FA", "#3B82F6", "#818CF8", "#A78BFA", "#C9A0FF", "#E879F9", "#FF8FB1", "#FB7185",
+            "#FF7A7A", "#FB923C", "#FFB04C", "#F2C94C", "#A3E635", "#6CCB5F", "#34D399", "#2DD4BF", "#D6B48A", "#B8B8B8",
+        };
+
+        public static KindInfo Kind(string key)
+        {
+            var b = Kinds.FirstOrDefault(k => k.Key == key);
+            var c = Custom?.FirstOrDefault(k => k.Key == key);
+            if (c != null)
+                return b == null
+                    ? new KindInfo { Key = c.Key, Label = c.Label, Color = c.Color ?? "#B8B8B8", Glyph = "notas", Category = Outros }
+                    : new KindInfo { Key = b.Key, Label = string.IsNullOrWhiteSpace(c.Label) ? b.Label : c.Label, Color = c.Color ?? b.Color, Glyph = b.Glyph, Category = b.Category, Bill = b.Bill };
+            return b ?? Kind("outro");
+        }
+
+        /// <summary>Todos os tipos: os do Arca (com as edições) e os criados à mão.</summary>
+        public static List<KindInfo> AllKinds() =>
+            Kinds.Select(k => Kind(k.Key)).Concat((Custom ?? new()).Where(c => Kinds.All(k => k.Key != c.Key)).Select(c => Kind(c.Key))).ToList();
+
+        public static bool IsBuiltIn(string key) => Kinds.Any(k => k.Key == key);
 
         // subpastas: "Veículos/Moto" = pasta Moto dentro de Veículos
         public static string Top(string cat) => (cat ?? Outros).Split('/')[0];
