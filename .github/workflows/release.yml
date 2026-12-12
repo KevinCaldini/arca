@@ -1,0 +1,33 @@
+name: Lançar versão
+
+# Cria o release no GitHub quando a versão em lancamento/latest.json muda no main.
+on:
+  push:
+    branches: [main]
+    paths: [lancamento/latest.json]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Criar release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          VERSION=$(jq -r .version lancamento/latest.json)
+          INSTALLER=$(jq -r .installer lancamento/latest.json)
+          NOTES=$(jq -r .notes lancamento/latest.json)
+          TAG="v$VERSION"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "O release $TAG já existe, nada a fazer."
+            exit 0
+          fi
+          test -f "$INSTALLER"
+          test -f "$NOTES"
+          gh release create "$TAG" "$INSTALLER" --title "Arca $VERSION" --notes-file "$NOTES" --target "$GITHUB_SHA"
