@@ -3,6 +3,23 @@
 <h1 align="center">Arca</h1>
 <p align="center">Cofre de documentos para o Windows 11. Acha seus documentos no PC, separa por pessoa e por tipo e avisa quando algo vai vencer.</p>
 
+<p align="center"><img src="docs/telas/cofre.jpg" width="900" alt="Arca: cofre com as pastas de cada pessoa"></p>
+
+## Telas
+
+<table>
+<tr>
+<td width="50%"><img src="docs/telas/procurar.jpg" alt="Procurar no PC"><br><b>Procurar no PC</b>: acha os documentos, dá nome e mostra para onde cada um vai.</td>
+<td width="50%"><img src="docs/telas/pasta.jpg" alt="Pasta de documentos"><br><b>Pastas</b>: documentos com tipo, cor e prazo, em ordem de vencimento.</td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/telas/visualizar.jpg" alt="Visualizar dentro do app"><br><b>Visualizar</b>: abre o documento num painel, sem sair do app.</td>
+<td width="50%"><img src="docs/telas/vencendo.jpg" alt="Vencendo"><br><b>Vencendo</b>: o que está atrasado e o que vence nos próximos dias.</td>
+</tr>
+</table>
+
+<sub>Imagens com dados fictícios.</sub>
+
 ## Como funciona
 
 - **Abre com o Windows Hello.** A janela de segurança do próprio Windows pede o PIN, a digital ou o rosto. Sem o Hello configurado, aparece a janela "Segurança do Windows" com a senha da conta. Nenhuma senha nova.
