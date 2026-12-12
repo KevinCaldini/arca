@@ -19,6 +19,7 @@ namespace Arca
         bool _busy;          // varredura ou revisão em andamento (não troca de tela pelo menu)
         DispatcherTimer _idle;
         bool _unlocking;
+        bool _updateChecked;
         public string PendingPage;
 
         public MainWindow()
@@ -29,6 +30,7 @@ namespace Arca
             MaxBtn.Content = Ui.Glyph("maximizar", "#E0E0E0", 20, 1.0);
             CloseBtn.Content = Ui.Glyph("fechar", "#E0E0E0", 20, 1.0);
             PreviewMouseWheel += OnSmoothWheel;
+            Updater.UpdateReady += _ => Dispatcher.BeginInvoke(new Action(() => { if (Store.IsOpen) BuildNav(); }));
             SourceInitialized += (_, __) => ApplyBackdrop(new WindowInteropHelper(this).Handle);
             StateChanged += (_, __) =>
             {
@@ -160,6 +162,7 @@ namespace Arca
                 PendingPage = null;
                 Go(target);
                 var st = Store.Index.Settings;
+                if (st.AutoUpdate && Updater.Ready == null && !_updateChecked) { _updateChecked = true; _ = Updater.BackgroundCheckAsync(); }
                 if (Store.Index.Docs.Count > 0 && ((st.AutoName && (!st.AutoNamedOld || !st.AutoNamedV3)) || (!st.OwnersChecked && Store.Index.Docs.Any(d => Store.PersonById(d.PersonId) == null))))
                     _ = AutoNameVaultAsync(st.AutoName && !st.AutoNamedV3, false);
             }
@@ -314,6 +317,12 @@ namespace Arca
             if (orphans > 0) NavList.Children.Add(NavItem("pessoa", "Sem dono", "pessoa:", Count(orphans), 0, "#8A8A8A"));
 
             NavBottom.Children.Clear();
+            if (Updater.Ready != null)
+            {
+                var up = NavAction("exportar", "Atualizar para a " + $"{Updater.Ready.Version.Major}.{Updater.Ready.Version.Minor}.{Updater.Ready.Version.Build}", InstallUpdate);
+                up.Foreground = Ui.B("#4CC2FF");
+                NavBottom.Children.Add(up);
+            }
             NavBottom.Children.Add(NavAction("zip", "Baixar tudo (.zip)", ExportAll));
             NavBottom.Children.Add(NavItem("engrenagem", "Configurações", "config"));
             var lockRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(10, 8, 10, 2) };
@@ -324,6 +333,13 @@ namespace Arca
             var lockBtn = new Button { Content = lockRow, Style = (Style)FindResource("NavBtn"), Height = 30, ToolTip = "Bloquear agora" };
             lockBtn.Click += (_, __) => Lock();
             NavBottom.Children.Add(lockBtn);
+        }
+
+        void InstallUpdate()
+        {
+            if (_busy) { Info("Espere terminar", "Termine de guardar os documentos antes de atualizar."); return; }
+            if (Updater.Install()) { Lock(); Application.Current.Shutdown(); }
+            else Info("Atualização não instalada", "O Windows não deu permissão para instalar. Tente de novo quando quiser.");
         }
 
         Button NavAction(string glyph, string text, Action act)

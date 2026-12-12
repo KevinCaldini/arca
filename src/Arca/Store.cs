@@ -59,6 +59,8 @@ namespace Arca
         public int LockMinutes { get; set; } = 5;
         /// <summary>Dá nome aos documentos pelo que está escrito neles.</summary>
         public bool AutoName { get; set; } = true;
+        /// <summary>Procura e baixa versões novas sozinho (GitHub).</summary>
+        public bool AutoUpdate { get; set; } = true;
         /// <summary>Documentos antigos já passaram pela renomeação automática.</summary>
         public bool AutoNamedOld { get; set; }
         /// <summary>Já passou pela regra nova de nomes (o que é, assunto e de onde vem).</summary>

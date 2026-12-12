@@ -56,6 +56,13 @@ Function LaunchArca
   Exec '"$WINDIR\explorer.exe" "$INSTDIR\Arca.exe"'
 FunctionEnd
 
+; atualização silenciosa (/S): abre o Arca de novo no fim
+Function .onInstSuccess
+  ${If} ${Silent}
+    Exec '"$WINDIR\explorer.exe" "$INSTDIR\Arca.exe"'
+  ${EndIf}
+FunctionEnd
+
 Function un.onInit
   SetRegView 64
 FunctionEnd

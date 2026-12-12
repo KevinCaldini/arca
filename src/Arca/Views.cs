@@ -1059,6 +1059,28 @@ namespace Arca
             return Task.CompletedTask;
         }
 
+        // ---------------- atualização ----------------
+
+        async Task CheckUpdateNow()
+        {
+            ShowDialog(Ui.Muted("Procurando versão nova…", 13), null, 380);
+            var (r, info) = await Updater.CheckAsync();
+            if (r == Updater.Result.Found)
+            {
+                ShowDialog(Ui.Muted($"Baixando a versão {info.Version.Major}.{info.Version.Minor}.{info.Version.Build}…", 13), null, 380);
+                bool ok = await Updater.DownloadAsync(info);
+                CloseDialog();
+                if (!ok) { Info("Não consegui baixar", "Verifique a internet e tente de novo."); return; }
+                var notes = string.IsNullOrWhiteSpace(info.Notes) ? "" : "\n\n" + info.Notes.Trim();
+                Confirm($"Versão {info.Version.Major}.{info.Version.Minor}.{info.Version.Build} pronta", "O Arca fecha, instala e abre de novo. O cofre continua igual." + notes, "Atualizar agora", InstallUpdate);
+                return;
+            }
+            CloseDialog();
+            if (r == Updater.Result.Offline) Info("Sem conexão", "Não consegui falar com o GitHub agora. Tente de novo mais tarde.");
+            else Info("Tudo em dia", "Você já está com a versão mais nova do Arca.");
+            if (Store.IsOpen) Refresh();
+        }
+
         // ---------------- nome pelo conteúdo ----------------
 
         bool _naming;
@@ -1351,6 +1373,15 @@ namespace Arca
                     Ui.Button("Excluir originais", null, false, (_, __) => Confirm("Excluir os originais?", "Os arquivos vão para a Lixeira do Windows. O cofre continua com todos eles.", "Excluir", () => DeleteOriginals(pending)))));
             root.Children.Add(Row("busca", "Procurar documentos no PC", null, Ui.Button("Procurar", null, false, (_, __) => Go("vazio"))));
             root.Children.Add(Row("zip", "Baixar tudo (.zip)", "Um .zip com as mesmas pastas do cofre: pessoa e categoria.", Ui.Button("Baixar", null, false, (_, __) => ExportAll())));
+
+            root.Children.Add(Section("Atualizações"));
+            var swu = new CheckBox { Style = (Style)FindResource("Switch"), IsChecked = s.AutoUpdate };
+            swu.Checked += (_, __) => { s.AutoUpdate = true; Store.Save(); };
+            swu.Unchecked += (_, __) => { s.AutoUpdate = false; Store.Save(); };
+            root.Children.Add(Row("exportar", "Baixar atualizações sozinho", "Quando sair uma versão nova, o Arca baixa e avisa no menu ao lado. Instalar é com você.", swu));
+            root.Children.Add(Row("check", "Arca " + App.Version, null, Updater.Ready != null
+                ? Ui.Button("Atualizar agora", null, true, (_, __) => InstallUpdate())
+                : Ui.Button("Procurar atualização", null, false, async (_, __) => await CheckUpdateNow())));
 
             root.Children.Add(Section("Notas de atualização"));
             foreach (var e in ReleaseNotes.All().Take(5))
