@@ -24,10 +24,12 @@ jobs:
           INSTALLER=$(jq -r .installer lancamento/latest.json)
           NOTES=$(jq -r .notes lancamento/latest.json)
           TAG="v$VERSION"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "O release $TAG já existe, nada a fazer."
-            exit 0
-          fi
           test -f "$INSTALLER"
           test -f "$NOTES"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "O release $TAG já existe: atualizo as notas e o instalador."
+            gh release edit "$TAG" --notes-file "$NOTES"
+            gh release upload "$TAG" "$INSTALLER" --clobber
+            exit 0
+          fi
           gh release create "$TAG" "$INSTALLER" --title "Arca $VERSION" --notes-file "$NOTES" --target "$GITHUB_SHA"
