@@ -82,6 +82,12 @@ namespace Arca
                     break;
                 }
                 if (v <= Current || info.Url == null) return (Result.UpToDate, info);
+                if (info.Sha256 == null || info.Sha256.Length != 64)
+                {
+                    // sem a conferência do GitHub não dá para saber se o arquivo é o original
+                    Log.Write("atualização: o GitHub não informou o SHA-256 do instalador, ignorada");
+                    return (Result.UpToDate, info);
+                }
                 return (Result.Found, info);
             }
             catch (Exception ex)
@@ -97,7 +103,8 @@ namespace Arca
             if (Ready != null && Ready.Version == info.Version) return true;
             try
             {
-                var dir = Path.Combine(Path.GetTempPath(), "Arca-atualizacao");
+                if (info.Sha256 == null) return false;
+                var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Arca-atualizacao");
                 Directory.CreateDirectory(dir);
                 var file = Path.Combine(dir, $"Arca-Instalador-{info.Version}.exe");
                 var tmp = file + ".baixando";
@@ -107,16 +114,13 @@ namespace Arca
                     using var fs = File.Create(tmp);
                     await resp.Content.CopyToAsync(fs);
                 }
-                if (info.Sha256 != null)
+                bool ok;
+                using (var fs = File.OpenRead(tmp)) ok = Matches(fs, info.Sha256);
+                if (!ok)
                 {
-                    using var fs = File.OpenRead(tmp);
-                    var hash = Convert.ToHexString(SHA256.HashData(fs));
-                    if (!hash.Equals(info.Sha256, StringComparison.OrdinalIgnoreCase))
-                    {
-                        Log.Write("atualização: arquivo baixado não confere, descartado");
-                        File.Delete(tmp);
-                        return false;
-                    }
+                    Log.Write("atualização: arquivo baixado não confere, descartado");
+                    File.Delete(tmp);
+                    return false;
                 }
                 if (File.Exists(file)) File.Delete(file);
                 File.Move(tmp, file);
@@ -137,9 +141,21 @@ namespace Arca
         public static bool Install()
         {
             var info = Ready;
-            if (info?.LocalFile == null || !File.Exists(info.LocalFile)) return false;
+            if (info?.LocalFile == null || info.Sha256 == null || !File.Exists(info.LocalFile)) return false;
+            FileStream guard = null;
             try
             {
+                // confere de novo logo antes de rodar como administrador. O arquivo fica aberto
+                // sem permitir escrita nem exclusão até o instalador começar, para ninguém trocá-lo no meio.
+                guard = new FileStream(info.LocalFile, FileMode.Open, FileAccess.Read, FileShare.Read);
+                if (!Matches(guard, info.Sha256))
+                {
+                    guard.Dispose(); guard = null;
+                    Log.Write("atualização: o instalador mudou depois de baixado, descartado");
+                    try { File.Delete(info.LocalFile); } catch { }
+                    Ready = null;
+                    return false;
+                }
                 var psi = new ProcessStartInfo(info.LocalFile, "/S /UPDATE") { UseShellExecute = true };
                 psi.Verb = "runas";
                 Process.Start(psi);
@@ -152,6 +168,14 @@ namespace Arca
                 Log.Write("atualização: instalador não iniciado (" + ex.Message + ")");
                 return false;
             }
+            finally { guard?.Dispose(); }
+        }
+
+        static bool Matches(Stream s, string sha256)
+        {
+            s.Position = 0;
+            var hash = Convert.ToHexString(SHA256.HashData(s));
+            return hash.Equals(sha256, StringComparison.OrdinalIgnoreCase);
         }
 
         /// <summary>Procura e baixa sozinho, sem incomodar. Avisa só quando a versão nova estiver pronta.</summary>

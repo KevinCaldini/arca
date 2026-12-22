@@ -77,12 +77,25 @@ Section "Arca" SecMain
   FindClose $0
   ${If} $1 == ""
     DetailPrint "Baixando o .NET 10 Desktop Runtime da Microsoft (cerca de 55 MB)..."
-    nsExec::ExecToLog `powershell -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol=3072; $$ProgressPreference='SilentlyContinue'; Invoke-WebRequest -UseBasicParsing -Uri 'https://aka.ms/dotnet/10.0/windowsdesktop-runtime-win-x64.exe' -OutFile '$TEMP\arca-dotnet10.exe'"`
+    ; pasta que só administrador altera, para o arquivo não ser trocado entre a conferência e a execução
+    StrCpy $4 "$PROGRAMFILES64\Arca\_runtime"
+    RMDir /r "$4"
+    CreateDirectory "$4"
+    nsExec::ExecToLog `"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol=3072; $$ProgressPreference='SilentlyContinue'; Invoke-WebRequest -UseBasicParsing -Uri 'https://aka.ms/dotnet/10.0/windowsdesktop-runtime-win-x64.exe' -OutFile '$4\dotnet10.exe'"`
     Pop $2
-    ${If} ${FileExists} "$TEMP\arca-dotnet10.exe"
-      DetailPrint "Instalando o .NET 10 Desktop Runtime..."
-      ExecWait '"$TEMP\arca-dotnet10.exe" /install /quiet /norestart' $3
-      Delete "$TEMP\arca-dotnet10.exe"
+    ${If} ${FileExists} "$4\dotnet10.exe"
+      ; só roda se a assinatura digital for válida e da Microsoft
+      nsExec::ExecToLog `"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -Command "$$s=Get-AuthenticodeSignature -LiteralPath '$4\dotnet10.exe'; if($$s.Status -eq 'Valid' -and $$s.SignerCertificate.Subject -match 'O=Microsoft Corporation,'){exit 0}else{exit 1}"`
+      Pop $2
+      ${If} $2 == "0"
+        DetailPrint "Instalando o .NET 10 Desktop Runtime..."
+        ExecWait '"$4\dotnet10.exe" /install /quiet /norestart' $3
+      ${Else}
+        DetailPrint "O arquivo baixado não tem a assinatura da Microsoft. Não foi executado."
+        MessageBox MB_ICONEXCLAMATION "O .NET 10 Desktop Runtime baixado não tem a assinatura digital da Microsoft, então não foi instalado. Instale manualmente em: https://dotnet.microsoft.com/download/dotnet/10.0 (opção .NET Desktop Runtime x64)." /SD IDOK
+      ${EndIf}
+      RMDir /r "$4"
+      RMDir "$PROGRAMFILES64\Arca"
     ${Else}
       MessageBox MB_ICONEXCLAMATION "Não consegui baixar o .NET 10 Desktop Runtime. Verifique a internet ou instale manualmente em: https://dotnet.microsoft.com/download/dotnet/10.0 (opção .NET Desktop Runtime x64)."
     ${EndIf}
@@ -131,6 +144,7 @@ Section "Uninstall"
   DeleteRegKey HKLM "Software\Arca"
   ; o cofre só é apagado se a pessoa pedir
   SetShellVarContext current
+  RMDir /r "$LOCALAPPDATA\Arca-atualizacao"
   ${If} ${FileExists} "$LOCALAPPDATA\Arca\cofre.dat"
     MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "Apagar também os documentos guardados no cofre?$\n$\nSe escolher Não, eles continuam no PC e voltam a aparecer se o Arca for instalado de novo." IDNO keep
     RMDir /r "$LOCALAPPDATA\Arca"
