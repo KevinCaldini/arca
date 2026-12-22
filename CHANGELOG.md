@@ -1,5 +1,10 @@
 # Notas de atualização
 
+## 1.0.1
+- Segurança: a atualização automática só aceita um instalador cujo código SHA-256 bate com o que o GitHub informa. Ele é conferido logo depois de baixar e de novo logo antes de rodar como administrador, travado para não ser trocado no meio.
+- Segurança: o instalador só roda o .NET 10 Desktop Runtime baixado se ele tiver a assinatura digital da Microsoft, e o baixa numa pasta que só administrador altera.
+- O instalador da atualização agora fica em %LOCALAPPDATA%\Arca-atualizacao e é apagado ao desinstalar.
+
 ## 1.0.0
 - Primeira versão do Arca: um cofre de documentos para o Windows.
 - Abre com o Windows Hello (PIN, digital ou rosto), a mesma janela de segurança do Windows. Sem senha nova.

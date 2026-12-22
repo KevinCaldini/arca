@@ -5,7 +5,7 @@ Unicode true
 
 !define APPNAME "Arca"
 !ifndef VERSION
-  !define VERSION "1.0.0"
+  !define VERSION "1.0.1"
 !endif
 !ifndef OUTNAME
   !define OUTNAME "Arca-Instalador-${VERSION}.exe"
